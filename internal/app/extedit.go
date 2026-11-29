@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strings"
 
 	"github.com/Licoy/sshyard/internal/settings"
 	"github.com/Licoy/sshyard/internal/sftpsvc"
@@ -38,17 +39,20 @@ func externalErrorText(m locales.Messages, err error) string {
 	}
 }
 
-// textEditor selects the preference for opening a text file.
-func (a *App) textEditor(name string) *extHow {
+// textEditor selects the preference for opening a text file. named says
+// the name matched an editor's own file patterns: the user chose that
+// editor for such files, so it opens them without looking at what they
+// hold. An editor with no patterns takes only files that look like text.
+func (a *App) textEditor(name string) (how *extHow, named bool) {
 	switch a.settings.FileEditor {
 	case settings.FileEditorSystem:
-		return &extHow{system: true}
+		return &extHow{system: true}, false
 	case settings.FileEditorExternal:
 		if ed, ok := matchEditor(a.settings.ExternalEditors, name); ok {
-			return &extHow{editor: &ed}
+			return &extHow{editor: &ed}, strings.TrimSpace(ed.Patterns) != ""
 		}
 	}
-	return nil
+	return nil, false
 }
 
 func (a *App) editExternally(cn *conn, remote bool, p string, size int64, how extHow) {
@@ -170,7 +174,7 @@ func (a *App) startExternalEdit(cn *conn, w *withAsk, how extHow, limit int64) {
 			data, ver, err = readExternalRemote(ctx, get, ed.remote, limit)
 		}
 		var sample extSample
-		binary := err == nil && w.probe && !sftpsvc.IsText(data)
+		binary := err == nil && w.probe && !sftpsvc.LooksText(data)
 		if err == nil && !binary {
 			if err = launchErr; err == nil {
 				sample, err = seedExternalCopy(ctx, local, data)
@@ -270,7 +274,9 @@ func (a *App) extStop(cn *conn, ed *extEdit) {
 		return
 	}
 	ed.cancel()
-	fs.edits = slices.Delete(fs.edits, i, i+1)
+	// A new slice: the list stops an edit while ranging over the old one,
+	// which an in-place delete would shift and pad with nil.
+	fs.edits = slices.Delete(slices.Clone(fs.edits), i, i+1)
 	if len(fs.edits) == 0 {
 		fs.stopExternalEdits()
 	}
