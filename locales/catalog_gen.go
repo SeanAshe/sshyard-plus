@@ -16715,6 +16715,16 @@ func (msgs Messages) AiTermUserBar(user string, login string) string {
 	return Catalog.Format(msgs.locale, "aiTermUserBar", map[string]any{"user": user, "login": login})
 }
 
+// AiBastionBar says "This host is an interactive bastion (such as JumpServer): it blocks the assistant’s command channel and file access…"
+// in the language the app shows.
+func AiBastionBar() string { return In(i18n.Locale()).AiBastionBar() }
+
+// AiBastionBar says "This host is an interactive bastion (such as JumpServer): it blocks the assistant’s command channel and file access…"
+// in the language of msgs.
+func (msgs Messages) AiBastionBar() string {
+	return Catalog.Format(msgs.locale, "aiBastionBar", nil)
+}
+
 // AiACPNeedsSSH says "External agents need an SSH host. Switch to the built-in assistant to work in this terminal."
 // in the language the app shows.
 func AiACPNeedsSSH() string { return In(i18n.Locale()).AiACPNeedsSSH() }
@@ -22805,11 +22815,11 @@ func (msgs Messages) ShowHiddenFiles() string {
 	return Catalog.Format(msgs.locale, "showHiddenFiles", nil)
 }
 
-// ShowHiddenFilesNote says "Show files and folders whose names start with a dot. A files pane can also switch it from its menu."
+// ShowHiddenFilesNote says "Show files and folders whose names start with a dot. A files pane can also switch it from its toolbar, its menu or a …"
 // in the language the app shows.
 func ShowHiddenFilesNote() string { return In(i18n.Locale()).ShowHiddenFilesNote() }
 
-// ShowHiddenFilesNote says "Show files and folders whose names start with a dot. A files pane can also switch it from its menu."
+// ShowHiddenFilesNote says "Show files and folders whose names start with a dot. A files pane can also switch it from its toolbar, its menu or a …"
 // in the language of msgs.
 func (msgs Messages) ShowHiddenFilesNote() string {
 	return Catalog.Format(msgs.locale, "showHiddenFilesNote", nil)

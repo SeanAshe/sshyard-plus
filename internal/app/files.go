@@ -49,8 +49,9 @@ type sideList struct {
 	// refocus gives the rows the keys back as their menu closes.
 	refocus bool
 	// width is the table's width in the last frame, which the columns it
-	// shows follow.
+	// shows follow, and cols the columns it showed then (tableColumns).
 	width float32
+	cols  []string
 	// sizes are the sizes of folders here calculated on request, by name.
 	sizes map[string]*dirSize
 	// typing shows a field to type a path in place of the breadcrumbs,
@@ -1053,18 +1054,22 @@ func (a *App) fileTable(c *ui.Context, cn *conn, remote bool, m locales.Messages
 	es, list := sd.entries, &sd.list
 	list.Key = func(i int) any { return es[i].Name }
 	list.Label = func(i int) string { return es[i].Name }
-	ids := tableColumns(sd.width, remote)
+	// The rows are dense, in the Footnote size, so that a pane shows many,
+	// both as large as the files zoom says, and the columns as wide.
+	zoom := a.settings.FilesScale()
+	ids := tableColumns(sd.width, zoom, list.Columns.Widths, sd.cols, remote)
+	sd.cols = ids
 	cols := make([]ui.TableColumn, len(ids))
 	for i, id := range ids {
 		switch id {
 		case colName:
 			cols[i] = ui.TableColumn{ID: id, Title: m.ColName(), Sortable: true}
 		case colSize:
-			cols[i] = ui.TableColumn{ID: id, Title: m.ColSize(), Width: 80, Align: ui.End, Sortable: true}
+			cols[i] = ui.TableColumn{ID: id, Title: m.ColSize(), Width: columnWidths[id] * zoom, Align: ui.End, Sortable: true}
 		case colModified:
-			cols[i] = ui.TableColumn{ID: id, Title: m.ColModified(), Width: 130, Sortable: true}
+			cols[i] = ui.TableColumn{ID: id, Title: m.ColModified(), Width: columnWidths[id] * zoom, Sortable: true}
 		case colPerm:
-			cols[i] = ui.TableColumn{ID: id, Title: m.InfoPermissions(), Width: 150, Sortable: true}
+			cols[i] = ui.TableColumn{ID: id, Title: m.InfoPermissions(), Width: columnWidths[id] * zoom, Sortable: true}
 		}
 	}
 	key, side := "ltable", 0
@@ -1091,9 +1096,6 @@ func (a *App) fileTable(c *ui.Context, cn *conn, remote bool, m locales.Messages
 	}
 	extend := -1
 	sd.rows = sd.rows[:0]
-	// The rows are dense, in the Footnote size, so that a pane shows many,
-	// both as large as the files zoom says.
-	zoom := a.settings.FilesScale()
 	dense := theme.Dense(*c.Theme())
 	dense.FontSize, dense.Spacing = dense.FontSize*zoom, dense.Spacing*zoom
 	ui.Themed(c.Key(key+":dense"), dense).Background(ui.Transparent).Grow(1).FillWidth().MinHeight(0).Children(func() {
@@ -1174,7 +1176,7 @@ func (a *App) fileTable(c *ui.Context, cn *conn, remote bool, m locales.Messages
 	b := tb.Bounds()
 	if b.W != sd.width {
 		sd.width = b.W
-		if len(tableColumns(b.W, remote)) != len(ids) {
+		if !slices.Equal(tableColumns(b.W, zoom, list.Columns.Widths, ids, remote), ids) {
 			c.Invalidate() // the columns for this width show next frame
 		}
 	}
@@ -1205,20 +1207,51 @@ const (
 	colPerm     = "perm"
 )
 
+// columnWidths are the widths of a side's columns at 100% zoom, but for
+// the name's, which takes the room they leave: the permissions' fits
+// "rwx (755/ubuntu)", a longer owner's name going into its tooltip.
+var columnWidths = map[string]float32{colSize: 80, colModified: 130, colPerm: 130}
+
+const (
+	// nameLeast is how wide the names stay, at 100% zoom, before
+	// another column shows beside them.
+	nameLeast float32 = 120
+	// columnSlack is how much of nameLeast a column shown takes before it
+	// goes, so that a width at the edge does not show and hide it in turn.
+	columnSlack float32 = 8
+)
+
 // tableColumns are the columns a side's table has room for at width w (0
 // before it has shown): the name, then its size, when it was modified and
-// its permissions as the table widens. Windows has no permissions to show
-// on the local side.
-func tableColumns(w float32, remote bool) []string {
+// its permissions, each as long as the names keep nameLeast beside the
+// columns before it and itself. The columns are as wide as zoom makes
+// them, or as the user dragged them narrower (widths, by ID); one in
+// shown, the columns of the last frame, stays until the names keep
+// columnSlack less. Windows has no permissions to show on the local side.
+func tableColumns(w, zoom float32, widths map[string]float32, shown []string, remote bool) []string {
 	ids := []string{colName}
-	if w == 0 || w >= 260 {
-		ids = append(ids, colSize)
+	if w == 0 {
+		return append(ids, colSize)
 	}
-	if w >= 420 {
-		ids = append(ids, colModified)
+	more := []string{colSize, colModified}
+	if remote || runtime.GOOS != "windows" {
+		more = append(more, colPerm)
 	}
-	if w >= 600 && (remote || runtime.GOOS != "windows") {
-		ids = append(ids, colPerm)
+	used := nameLeast * zoom
+	for _, id := range more {
+		cw := columnWidths[id] * zoom
+		if u, ok := widths[id]; ok && u > 0 && u < cw {
+			cw = u
+		}
+		room := w
+		if slices.Contains(shown, id) {
+			room += columnSlack * zoom
+		}
+		if used+cw > room {
+			break
+		}
+		used += cw
+		ids = append(ids, id)
 	}
 	return ids
 }
@@ -1424,6 +1457,7 @@ func (a *App) filesBody(c *ui.Context, t *layout.Tab, n *layout.Node, cn *conn, 
 							Do: func() { a.listLocal(l, l.dir) }},
 						{Key: "lsearch", Button: IconButton{Icon: icons.Search, Label: m.SearchLocalFiles(), Active: l.search != nil, Toggle: true, Size: Tiny},
 							Do: l.toggleSearch},
+						a.hiddenAction("lhidden", m),
 						{Key: "lmkdir", Button: IconButton{Icon: icons.NewFolder, Label: m.LocalNewFolder(), Size: Tiny},
 							Do: func() { fs.ask, fs.askOpen = &nameAsk{kind: askMkdir}, true }},
 						{Key: "upload", Button: IconButton{Icon: icons.Upload, Label: m.UploadSelected(), Disabled: s.client == nil || len(picked) == 0, Size: Tiny},
@@ -1473,6 +1507,7 @@ func (a *App) filesBody(c *ui.Context, t *layout.Tab, n *layout.Node, cn *conn, 
 					Do: func() { a.listRemote(s, s.dir) }},
 				barAction{Key: "rsearch", Button: IconButton{Icon: icons.Search, Label: m.SearchRemoteFiles(), Active: s.search != nil, Toggle: true, Disabled: off, Size: Tiny},
 					Do: s.toggleSearch},
+				a.hiddenAction("rhidden", m),
 				barAction{Key: "rmkdir", Button: IconButton{Icon: icons.NewFolder, Label: m.RemoteNewFolder(), Disabled: off, Size: Tiny},
 					Do: func() { fs.ask, fs.askOpen = &nameAsk{kind: askMkdir, remote: true}, true }})
 			if !dual {
@@ -1629,9 +1664,18 @@ func (a *App) toggleDual() {
 	a.ApplySettings(st)
 }
 
-func (a *App) toggleHidden(cn *conn) {
-	sd := cn.fs.side(!a.settings.FilesDual || !cn.fs.localActive)
-	sd.setShowHidden(!sd.showHidden)
+// toggleHidden shows the dotfiles in every files pane and the next ones,
+// or no longer (settings.HideHiddenFiles).
+func (a *App) toggleHidden() {
+	st := a.settings
+	st.HideHiddenFiles = !st.HideHiddenFiles
+	a.ApplySettings(st)
+}
+
+// hiddenAction is a files pane's button for its dotfiles (toggleHidden).
+func (a *App) hiddenAction(key string, m locales.Messages) barAction {
+	return barAction{Key: key, Button: IconButton{Icon: icons.ShowHidden, Label: m.ShowHiddenFiles(), Active: !a.settings.HideHiddenFiles, Toggle: true, Size: Tiny},
+		Do: a.toggleHidden}
 }
 
 // pickUpload asks for files, or a folder, to upload into the remote
