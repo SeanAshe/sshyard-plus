@@ -116,8 +116,46 @@ public session files and the client's own documentation.
   - [Host/key/identity schema](https://github.com/binaricat/Netcatty/blob/54c4db5030d421f665f2d98dcaae1fb8065b8256/domain/models/connection.ts)
   - [Credential placeholders](https://github.com/binaricat/Netcatty/blob/54c4db5030d421f665f2d98dcaae1fb8065b8256/domain/credentials.ts)
   - [Authentication selection](https://github.com/binaricat/Netcatty/blob/54c4db5030d421f665f2d98dcaae1fb8065b8256/domain/sshAuth.ts)
+- ServerBox: one selected regular file, independent of its extension. The JSON
+  payload has `spis` and optional `keys` as object tables (`BackupV2`) or legacy
+  arrays (`BackupV1`). Object tables skip null tombstones and internal keys
+  starting with `__lkpt_` or `_sbi_`, along with `_lastModTime`, `lastUpdateTs`
+  and `sb_lastUpdateTs`. Ordinary IDs such as `_host` can still be imported.
+  Other stores are skipped and their contents stay out of the preview.
+  Import takes the first usable tag as the group and
+  diagnoses local, disabled SSH and monitor-only records. It resolves the first
+  key candidate by source ID, then by unique legacy name, and reads its
+  `private_key` in memory. Exported identity paths are hints for manual selection.
+  Unresolved keys are reported separately from unresolved jump hosts. The first
+  jump candidate supplies the jump reference. Extra candidates and unsupported
+  connection options are diagnosed. Saved private-key passphrases are omitted.
+  An empty result with no diagnostics reports that no SSH entries were found.
+  - [BackupV2 schema, snapshot a2ce2fb](https://github.com/lollipopkit/flutter_server_box/blob/a2ce2fb6d77eea15c182a071012678b3d0543fb2/lib/data/model/app/bak/backup2.dart)
+  - [BackupV1 schema](https://github.com/lollipopkit/flutter_server_box/blob/a2ce2fb6d77eea15c182a071012678b3d0543fb2/lib/data/model/app/bak/backup.dart)
+  - [Host fields](https://github.com/lollipopkit/flutter_server_box/blob/a2ce2fb6d77eea15c182a071012678b3d0543fb2/lib/data/model/server/server_private_info.dart)
+  - [SSH credentials and jump candidates](https://github.com/lollipopkit/flutter_server_box/blob/a2ce2fb6d77eea15c182a071012678b3d0543fb2/lib/data/model/server/ssh_credential.dart)
+  - [Private key JSON fields](https://github.com/lollipopkit/flutter_server_box/blob/a2ce2fb6d77eea15c182a071012678b3d0543fb2/lib/data/model/server/private_key_info.g.dart)
+  - [Store metadata prefixes](https://github.com/lollipopkit/fl_lib/blob/41f01b6c8dacf7204bc8717499780bc3a8aa42b5/lib/src/core/store/iface.dart#L447-L453)
 
 These snapshots establish format coverage, not end-to-end acceptance against every
 historical release or a user's actual encrypted profile; unsupported/versioned
 backup envelopes, third-party extensions and external key-file readability still
 need the user's source exports and explicit credential-saving choice.
+
+## ServerBox credential registration
+
+Credential saving is off by default. Only the final selected rows with
+credential saving enabled participate. A referenced managed key registers
+a shared key credential, even when several hosts use different login names.
+Reuse requires a verified private key, a compatible username, user
+certificate and passphrase policy, and usable local secret material. An
+encrypted key saved without a passphrase can share the same source key within
+that import and prompts for its passphrase when connecting. Encrypted PuTTY
+keys require their passphrase before they can be saved.
+
+A manually selected local key and a password-only export use per-host
+authentication. The selected key takes priority if the source also contains
+a host password. The backup password and saved ServerBox key passphrases are
+never imported. Only a passphrase entered for the selected key and verified
+by opening it can be saved. Importing only host metadata keeps the existing
+login method when overwriting a host.
