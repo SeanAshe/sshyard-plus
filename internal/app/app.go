@@ -284,6 +284,8 @@ type conn struct {
 	autoLog  bool
 	// xfer is a terminal's ZMODEM and trzsz transfers (armTransfers).
 	xfer *xferPane
+	// cmd tracks command execution and background completion (watchCommands).
+	cmd cmdWatch
 }
 
 func (c *conn) item() layout.Item { return layout.Item{Kind: c.kind, ID: c.id} }
@@ -610,6 +612,11 @@ type App struct {
 	newGate  func(mode func() policy.Mode, ask policy.Prompter) policy.Gate
 	newTools func(*conn) agent.Tools
 	newModel func(*conn) agent.Streamer
+	// cmdDoneMin is the selected index in settings.CommandDoneMinOptions.
+	cmdDoneMin int
+	// cmdProbe and cmdNow are test seams for watchCommands.
+	cmdProbe func(context.Context, *conn) (bool, error)
+	cmdNow   func() time.Time
 	// audit is one log for every pane, so concurrent writes share its lock.
 	audit *audit.Log
 	// aiRecent is the AI pane last used on a host, by host ID.
@@ -643,10 +650,13 @@ type App struct {
 	// mcp is the agents' server on this computer (open API, MCP and
 	// skill); mcpAsk the
 	// risk notice shown before it is turned on, mcpPort the port as edited
-	mcp     mcpState
-	mcpAsk  *mcpAsk
-	mcpHold focusHold
-	mcpPort float64
+	mcp              mcpState
+	mcpAsk           *mcpAsk
+	mcpHold          focusHold
+	mcpPort          float64
+	mcpTreeQuery     string
+	mcpTreeCollapsed map[string]bool
+	mcpTreeView      hostsView
 	// closing is set while Close saves the layout, so each pane does not.
 	closing bool
 	// restoring is set while a saved layout is opened, so it is not saved
@@ -821,6 +831,7 @@ func (a *App) syncChoices() {
 	a.preShell.Store(&sh)
 	a.awake.SetEnabled(a.settings.KeepAwake)
 	a.lkMCP.Store(a.settings.LocalKeys && a.settings.LocalKeysMCP)
+	a.syncMCPHosts(a.settings)
 	a.langChoice = a.settings.Language
 	a.fontChoice = float64(a.settings.TerminalFontSize)
 	a.lineChoice = float64(a.settings.TerminalLineHeight)
@@ -834,6 +845,7 @@ func (a *App) syncChoices() {
 	a.metOn = a.settings.MetricsEnabled
 	a.metEvery = intervalIndex(a.settings.MetricsInterval)
 	a.updEvery = max(slices.Index(settings.UpdateIntervals, a.settings.UpdateIntervalHours), 0)
+	a.cmdDoneMin = max(slices.Index(settings.CommandDoneMinOptions, a.settings.CommandDoneMinSeconds), 0)
 	a.metMount = a.settings.MetricsMount
 	a.upMode = a.settings.UploadFileMode
 	a.aiLines = float64(a.settings.AIContextLines)
@@ -874,6 +886,7 @@ func (a *App) ApplySettings(s settings.Settings) error {
 		}
 	}
 	a.settings = s
+	a.syncMCPHosts(s)
 	a.xferOn.Store(s.TerminalTransfers)
 	if old.Background != s.Background {
 		a.background.preview = nil
@@ -953,6 +966,9 @@ func (a *App) ApplySettings(s settings.Settings) error {
 	}
 	if s.UpdateProxy != old.UpdateProxy {
 		a.routeUpdates()
+	}
+	if !s.CommandDoneNotify && old.CommandDoneNotify {
+		a.clearCmdWatch()
 	}
 	a.syncChoices()
 	return nil

@@ -104,6 +104,13 @@ type Settings struct {
 	// host's name, TabTitleProgram the title its terminal's program set,
 	// or TabTitleCwd the directory its shell reported.
 	TabTitle string `json:"tabTitle,omitempty"`
+	// CommandDoneNotify highlights a background tab's status dot when a
+	// command finishes in its terminal; on by default.
+	CommandDoneNotify bool `json:"commandDoneNotify"`
+	// CommandDoneMinSeconds is the shortest command duration, in seconds,
+	// that triggers CommandDoneNotify, one of CommandDoneMinOptions (0 for
+	// always).
+	CommandDoneMinSeconds int `json:"commandDoneMinSeconds"`
 	// TerminalCompletion is what a terminal offers while a command is
 	// typed at a shell's prompt: CompletionOff, CompletionInline (the
 	// default), the rest of a command run before shown after the
@@ -262,6 +269,11 @@ type Settings struct {
 	MCPEnabled bool `json:"mcpEnabled,omitempty"`
 	// MCPPort is the endpoint's port, 1024 to 65535.
 	MCPPort int `json:"mcpPort,omitempty"`
+	// MCPAllowlist limits MCP and open API access to MCPAllowedHosts.
+	// Off by default, exposing all saved hosts.
+	MCPAllowlist bool `json:"mcpAllowlist,omitempty"`
+	// MCPAllowedHosts are the host IDs exposed when MCPAllowlist is on.
+	MCPAllowedHosts []string `json:"mcpAllowedHosts,omitempty"`
 	// LocalKeys lets a host that asks for its password first try the SSH
 	// agent's keys and the key files of this computer. On by default.
 	LocalKeys bool `json:"localKeys"`
@@ -816,6 +828,14 @@ const (
 	TabTitleCwd     = "cwd"
 )
 
+// CommandDoneMinDefault is the default minimum command duration, in seconds,
+// for CommandDoneNotify.
+const CommandDoneMinDefault = 3
+
+// CommandDoneMinOptions are the minimum command durations, in seconds, the
+// user can choose for CommandDoneNotify; 0 notifies for every command.
+var CommandDoneMinOptions = []int{0, 2, 3, 5, 10}
+
 // What a terminal offers while a command is typed
 // (TerminalCompletion).
 const (
@@ -833,7 +853,7 @@ const (
 
 // Default returns the defaults.
 func Default() Settings {
-	return Settings{Background: DefaultBackground(), Theme: theme.Auto, CloseBehavior: CloseToTray, TrayIcon: TrayIconColor, TrayClick: TrayClickPanel, TrayMaterial: MaterialTranslucent, TrayHeight: DefaultTrayHeight, CheckUpdates: true, UpdateIntervalHours: 1, TerminalFontSize: 13, TerminalLineHeight: 100, TerminalCharWidth: 100, TerminalCursorStyle: CursorBlock, TerminalCursorBlink: true, TerminalStripe: true, TerminalScrollOnKey: true, TerminalCompletion: CompletionInline, KeepAliveSeconds: 30, AutoReconnect: true, ReturnToFolder: true, SidebarWidth: 240, ChromeMaterial: MaterialTranslucent, ContentMaterial: MaterialOpaque, MonospacedOnly: true, TransferConcurrency: 3, KeepAwake: true, OpenConfirmMB: 10, FilesSplit: 50, FilesEdge: FilesRight, TerminalRightClick: RightClickMenu, EditorTreeWidth: 240, TerminalTransfers: true, OSC52Write: OSC52Ask, OSC52MaxBytes: OSC52MaxDefault, OSC52Notify: true, MetricsEnabled: true, MetricsInterval: 2,
+	return Settings{Background: DefaultBackground(), Theme: theme.Auto, CloseBehavior: CloseToTray, TrayIcon: TrayIconColor, TrayClick: TrayClickPanel, TrayMaterial: MaterialTranslucent, TrayHeight: DefaultTrayHeight, CheckUpdates: true, UpdateIntervalHours: 1, TerminalFontSize: 13, TerminalLineHeight: 100, TerminalCharWidth: 100, TerminalCursorStyle: CursorBlock, TerminalCursorBlink: true, TerminalStripe: true, TerminalScrollOnKey: true, CommandDoneNotify: true, CommandDoneMinSeconds: CommandDoneMinDefault, TerminalCompletion: CompletionInline, KeepAliveSeconds: 30, AutoReconnect: true, ReturnToFolder: true, SidebarWidth: 240, ChromeMaterial: MaterialTranslucent, ContentMaterial: MaterialOpaque, MonospacedOnly: true, TransferConcurrency: 3, KeepAwake: true, OpenConfirmMB: 10, FilesSplit: 50, FilesEdge: FilesRight, TerminalRightClick: RightClickMenu, EditorTreeWidth: 240, TerminalTransfers: true, OSC52Write: OSC52Ask, OSC52MaxBytes: OSC52MaxDefault, OSC52Notify: true, MetricsEnabled: true, MetricsInterval: 2,
 		FileEditor: FileEditorBuiltin, ExternalUpload: ExternalUploadAuto, ExternalNotify: true,
 		AIDefaultAgent: "builtin", AIDefaultMode: "ask", AIReviewStrictness: AIReviewStandard, AIContextLines: 200, AIAuditRetentionDays: 90, AIRequestTimeout: DefaultAIRequestTimeout, AIRedact: true, MCPPort: MCPPortDefault, LocalKeys: true, Highlight: Highlight{On: true}, RenewalNotify: true}
 }
@@ -939,6 +959,9 @@ func (s *Settings) Normalize() {
 	s.RailHidden = cleanList(s.RailHidden)
 	if s.TabTitle != TabTitleProgram && s.TabTitle != TabTitleCwd {
 		s.TabTitle = ""
+	}
+	if !slices.Contains(CommandDoneMinOptions, s.CommandDoneMinSeconds) {
+		s.CommandDoneMinSeconds = CommandDoneMinDefault
 	}
 	if s.FilesEdge != FilesBelow {
 		s.FilesEdge = FilesRight
@@ -1087,6 +1110,7 @@ func (s *Settings) normalizeAI(d Settings) {
 	if s.MCPPort < 1024 || s.MCPPort > 65535 {
 		s.MCPPort = d.MCPPort
 	}
+	s.MCPAllowedHosts = cleanList(s.MCPAllowedHosts)
 }
 
 func (p *AIProvider) normalize() {
