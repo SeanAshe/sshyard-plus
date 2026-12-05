@@ -215,6 +215,10 @@ func TestProbeCountsWhatTheServerSends(t *testing.T) {
 	waitState(t, s, Connected)
 	srv.Mute.Store(true)
 	client := s.Client()
+	// Connected can return while the shell's greeting is still being
+	// read. That read is the server having sent something, so wait until
+	// it settles before treating the link as silent.
+	waitHeardSettled(t, client)
 	if alive(client, 100*time.Millisecond) {
 		t.Fatal("a silent server counted as alive")
 	}
@@ -233,4 +237,25 @@ func TestProbeCountsWhatTheServerSends(t *testing.T) {
 	if !alive(client, 300*time.Millisecond) {
 		t.Fatal("a server sending output counted as lost")
 	}
+}
+
+// waitHeardSettled returns once the server has sent nothing new for a
+// short stretch, or fails if traffic never stops.
+func waitHeardSettled(t *testing.T, client *ssh.Client) {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	last := heardCount(client)
+	quietSince := time.Now()
+	for time.Now().Before(deadline) {
+		time.Sleep(15 * time.Millisecond)
+		n := heardCount(client)
+		if n != last {
+			last, quietSince = n, time.Now()
+			continue
+		}
+		if time.Since(quietSince) >= 50*time.Millisecond {
+			return
+		}
+	}
+	t.Fatal("server traffic never settled")
 }
