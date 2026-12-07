@@ -97,7 +97,10 @@ func TestAIDeferredSendDoesNotDispatchChangedOrReplacedPane(t *testing.T) {
 				a.NewChat(id)
 			}
 			close(b.release)
-			waitFor(t, tt, "authorization completed", func() bool { return a.unlocked() && !a.unlock.busy })
+			// Unlock finishes on another goroutine and the next frame. Under
+			// -race, while the rest of the suite is still running, that can
+			// take longer than waitFor's five seconds.
+			waitForIn(t, tt, slowWait, "authorization completed", func() bool { return a.unlocked() && !a.unlock.busy })
 			if aiRequestCount(model) != 0 || c.ai.running {
 				t.Fatal("late authorization dispatched stale draft")
 			}
