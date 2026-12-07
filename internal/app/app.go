@@ -491,15 +491,17 @@ type App struct {
 	filesEdgeChoice          int // where a files pane opens, by index
 	toolPanesChoice          int // how the rail opens its tools, by index
 	rightClickChoice         int // what a terminal's right click does, by index
+	termDropChoice           int // how dropped files on a remote terminal are sent, by index
 	completionChoice         int // how a terminal completes, by index
 	chromeMat, contentMat    int // the materials chosen, by materials' index
 	osc52KiB                 float64
 	clip                     clipGate
 	clipAsk                  *oscAsk
-	// xfer is the questions of the terminals' transfers, and xferOn
-	// settings.TerminalTransfers, read off the UI thread.
-	xfer   xferState
-	xferOn atomic.Bool
+	// xfer is the questions of the terminals' transfers; xferZmodemOn and
+	// xferTrzszOn mirror settings.ZmodemEnabled/TrzszEnabled off the UI thread.
+	xfer         xferState
+	xferZmodemOn atomic.Bool
+	xferTrzszOn  atomic.Bool
 	// returnDirOn is settings.ReturnToFolder, read off the UI thread.
 	returnDirOn atomic.Bool
 	// preShell is the local shell pre-connect commands run in, read off
@@ -605,8 +607,13 @@ type App struct {
 	// while it has the keyboard; edForm is the external editors' sheet.
 	upMode      string
 	upModeFocus bool
-	edForm      *editorsForm
-	edFormOpen  bool
+	// rzArgs and trzArgs are the terminal drag-and-drop upload flag fields.
+	rzArgs       string
+	rzArgsFocus  bool
+	trzArgs      string
+	trzArgsFocus bool
+	edForm       *editorsForm
+	edFormOpen   bool
 	// termCustom shows the terminal type setting's custom field, termText
 	// its text; termFocus is set while it has the keyboard (termTypeRow).
 	termCustom bool
@@ -831,7 +838,8 @@ func (a *App) copySecret(c *ui.Context, s string) {
 
 func (a *App) syncChoices() {
 	a.lkOn.Store(a.settings.LocalKeys)
-	a.xferOn.Store(a.settings.TerminalTransfers)
+	a.xferZmodemOn.Store(a.settings.ZmodemEnabled())
+	a.xferTrzszOn.Store(a.settings.TrzszEnabled())
 	a.returnDirOn.Store(a.settings.ReturnToFolder)
 	sh := a.shell(localID)
 	a.preShell.Store(&sh)
@@ -854,6 +862,8 @@ func (a *App) syncChoices() {
 	a.cmdDoneMin = max(slices.Index(settings.CommandDoneMinOptions, a.settings.CommandDoneMinSeconds), 0)
 	a.metMount = a.settings.MetricsMount
 	a.upMode = a.settings.UploadFileMode
+	a.rzArgs = a.settings.TerminalTransfer.RzArgs
+	a.trzArgs = a.settings.TerminalTransfer.TrzArgs
 	a.aiLines = float64(a.settings.AIContextLines)
 	a.aiDays = float64(a.settings.AIAuditRetentionDays)
 	a.aiWait = float64(a.settings.AIRequestTimeout)
@@ -893,7 +903,8 @@ func (a *App) ApplySettings(s settings.Settings) error {
 	}
 	a.settings = s
 	a.syncMCPHosts(s)
-	a.xferOn.Store(s.TerminalTransfers)
+	a.xferZmodemOn.Store(s.ZmodemEnabled())
+	a.xferTrzszOn.Store(s.TrzszEnabled())
 	if old.Background != s.Background {
 		a.background.preview = nil
 		a.invalidate()
