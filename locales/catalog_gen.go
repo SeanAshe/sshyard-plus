@@ -1927,6 +1927,16 @@ func (msgs Messages) ShowSidebar() string {
 	return Catalog.Format(msgs.locale, "showSidebar", nil)
 }
 
+// ToggleSidebar says "Toggle Sidebar"
+// in the language the app shows.
+func ToggleSidebar() string { return In(i18n.Locale()).ToggleSidebar() }
+
+// ToggleSidebar says "Toggle Sidebar"
+// in the language of msgs.
+func (msgs Messages) ToggleSidebar() string {
+	return Catalog.Format(msgs.locale, "toggleSidebar", nil)
+}
+
 // ConnectionCount says "{count, plural, one {# connection} other {# connections}}"
 // in the language the app shows.
 func ConnectionCount(count int) string { return In(i18n.Locale()).ConnectionCount(count) }
@@ -6027,6 +6037,26 @@ func (msgs Messages) MetricsReasonParse() string {
 	return Catalog.Format(msgs.locale, "metricsReasonParse", nil)
 }
 
+// MetricsReasonTimeout says "The metrics command stopped responding. Retry from the bar's menu."
+// in the language the app shows.
+func MetricsReasonTimeout() string { return In(i18n.Locale()).MetricsReasonTimeout() }
+
+// MetricsReasonTimeout says "The metrics command stopped responding. Retry from the bar's menu."
+// in the language of msgs.
+func (msgs Messages) MetricsReasonTimeout() string {
+	return Catalog.Format(msgs.locale, "metricsReasonTimeout", nil)
+}
+
+// MetricsRetry says "Retry metrics"
+// in the language the app shows.
+func MetricsRetry() string { return In(i18n.Locale()).MetricsRetry() }
+
+// MetricsRetry says "Retry metrics"
+// in the language of msgs.
+func (msgs Messages) MetricsRetry() string {
+	return Catalog.Format(msgs.locale, "metricsRetry", nil)
+}
+
 // MetricsDash says "—"
 // in the language the app shows.
 func MetricsDash() string { return In(i18n.Locale()).MetricsDash() }
@@ -7751,6 +7781,26 @@ func OpenDataFolder() string { return In(i18n.Locale()).OpenDataFolder() }
 // in the language of msgs.
 func (msgs Messages) OpenDataFolder() string {
 	return Catalog.Format(msgs.locale, "openDataFolder", nil)
+}
+
+// AboutLogsFolder says "Runtime logs"
+// in the language the app shows.
+func AboutLogsFolder() string { return In(i18n.Locale()).AboutLogsFolder() }
+
+// AboutLogsFolder says "Runtime logs"
+// in the language of msgs.
+func (msgs Messages) AboutLogsFolder() string {
+	return Catalog.Format(msgs.locale, "aboutLogsFolder", nil)
+}
+
+// OpenLogsFolder says "Open Logs Folder"
+// in the language the app shows.
+func OpenLogsFolder() string { return In(i18n.Locale()).OpenLogsFolder() }
+
+// OpenLogsFolder says "Open Logs Folder"
+// in the language of msgs.
+func (msgs Messages) OpenLogsFolder() string {
+	return Catalog.Format(msgs.locale, "openLogsFolder", nil)
 }
 
 // StorageLocation says "Data location"
@@ -12079,6 +12129,26 @@ func (msgs Messages) PreConnectTimeoutInvalid(max string) string {
 	return Catalog.Format(msgs.locale, "preConnectTimeoutInvalid", map[string]any{"max": max})
 }
 
+// ConnectTimeout says "Connect timeout (s)"
+// in the language the app shows.
+func ConnectTimeout() string { return In(i18n.Locale()).ConnectTimeout() }
+
+// ConnectTimeout says "Connect timeout (s)"
+// in the language of msgs.
+func (msgs Messages) ConnectTimeout() string {
+	return Catalog.Format(msgs.locale, "connectTimeout", nil)
+}
+
+// ConnectTimeoutInvalid says "The connect timeout must be between 1 and {max} seconds."
+// in the language the app shows.
+func ConnectTimeoutInvalid(max string) string { return In(i18n.Locale()).ConnectTimeoutInvalid(max) }
+
+// ConnectTimeoutInvalid says "The connect timeout must be between 1 and {max} seconds."
+// in the language of msgs.
+func (msgs Messages) ConnectTimeoutInvalid(max string) string {
+	return Catalog.Format(msgs.locale, "connectTimeoutInvalid", map[string]any{"max": max})
+}
+
 // StatePreConnect says "Running the pre-connect command…"
 // in the language the app shows.
 func StatePreConnect() string { return In(i18n.Locale()).StatePreConnect() }
@@ -15307,6 +15377,178 @@ func (msgs Messages) AiFailureProtocol() string {
 	return Catalog.Format(msgs.locale, "aiFailureProtocol", nil)
 }
 
+// AiFailureProtocolDetail says "Provider response has an invalid protocol format: {detail}"
+// in the language the app shows.
+func AiFailureProtocolDetail(detail string) string {
+	return In(i18n.Locale()).AiFailureProtocolDetail(detail)
+}
+
+// AiFailureProtocolDetail says "Provider response has an invalid protocol format: {detail}"
+// in the language of msgs.
+func (msgs Messages) AiFailureProtocolDetail(detail string) string {
+	return Catalog.Format(msgs.locale, "aiFailureProtocolDetail", map[string]any{"detail": detail})
+}
+
+// AiProtoMissingDelta says "stream chunk has no delta"
+// in the language the app shows.
+func AiProtoMissingDelta() string { return In(i18n.Locale()).AiProtoMissingDelta() }
+
+// AiProtoMissingDelta says "stream chunk has no delta"
+// in the language of msgs.
+func (msgs Messages) AiProtoMissingDelta() string {
+	return Catalog.Format(msgs.locale, "aiProtoMissingDelta", nil)
+}
+
+// AiProtoMissingMessage says "response choice has no message"
+// in the language the app shows.
+func AiProtoMissingMessage() string { return In(i18n.Locale()).AiProtoMissingMessage() }
+
+// AiProtoMissingMessage says "response choice has no message"
+// in the language of msgs.
+func (msgs Messages) AiProtoMissingMessage() string {
+	return Catalog.Format(msgs.locale, "aiProtoMissingMessage", nil)
+}
+
+// AiProtoDataAfterCompletion says "received more data after completion"
+// in the language the app shows.
+func AiProtoDataAfterCompletion() string { return In(i18n.Locale()).AiProtoDataAfterCompletion() }
+
+// AiProtoDataAfterCompletion says "received more data after completion"
+// in the language of msgs.
+func (msgs Messages) AiProtoDataAfterCompletion() string {
+	return Catalog.Format(msgs.locale, "aiProtoDataAfterCompletion", nil)
+}
+
+// AiProtoToolsWithStop says "tool calls arrived with a stop finish reason"
+// in the language the app shows.
+func AiProtoToolsWithStop() string { return In(i18n.Locale()).AiProtoToolsWithStop() }
+
+// AiProtoToolsWithStop says "tool calls arrived with a stop finish reason"
+// in the language of msgs.
+func (msgs Messages) AiProtoToolsWithStop() string {
+	return Catalog.Format(msgs.locale, "aiProtoToolsWithStop", nil)
+}
+
+// AiProtoNoCompletedTools says "tool_calls finish reason without any tool calls"
+// in the language the app shows.
+func AiProtoNoCompletedTools() string { return In(i18n.Locale()).AiProtoNoCompletedTools() }
+
+// AiProtoNoCompletedTools says "tool_calls finish reason without any tool calls"
+// in the language of msgs.
+func (msgs Messages) AiProtoNoCompletedTools() string {
+	return Catalog.Format(msgs.locale, "aiProtoNoCompletedTools", nil)
+}
+
+// AiProtoNegativeToolIndex says "tool call index is negative"
+// in the language the app shows.
+func AiProtoNegativeToolIndex() string { return In(i18n.Locale()).AiProtoNegativeToolIndex() }
+
+// AiProtoNegativeToolIndex says "tool call index is negative"
+// in the language of msgs.
+func (msgs Messages) AiProtoNegativeToolIndex() string {
+	return Catalog.Format(msgs.locale, "aiProtoNegativeToolIndex", nil)
+}
+
+// AiProtoConflictingToolID says "conflicting tool call IDs at the same index"
+// in the language the app shows.
+func AiProtoConflictingToolID() string { return In(i18n.Locale()).AiProtoConflictingToolID() }
+
+// AiProtoConflictingToolID says "conflicting tool call IDs at the same index"
+// in the language of msgs.
+func (msgs Messages) AiProtoConflictingToolID() string {
+	return Catalog.Format(msgs.locale, "aiProtoConflictingToolID", nil)
+}
+
+// AiProtoConflictingToolName says "conflicting tool names at the same index"
+// in the language the app shows.
+func AiProtoConflictingToolName() string { return In(i18n.Locale()).AiProtoConflictingToolName() }
+
+// AiProtoConflictingToolName says "conflicting tool names at the same index"
+// in the language of msgs.
+func (msgs Messages) AiProtoConflictingToolName() string {
+	return Catalog.Format(msgs.locale, "aiProtoConflictingToolName", nil)
+}
+
+// AiProtoToolCallMissingID says "tool call is missing an ID"
+// in the language the app shows.
+func AiProtoToolCallMissingID() string { return In(i18n.Locale()).AiProtoToolCallMissingID() }
+
+// AiProtoToolCallMissingID says "tool call is missing an ID"
+// in the language of msgs.
+func (msgs Messages) AiProtoToolCallMissingID() string {
+	return Catalog.Format(msgs.locale, "aiProtoToolCallMissingID", nil)
+}
+
+// AiProtoToolCallMissingName says "tool call is missing a tool name"
+// in the language the app shows.
+func AiProtoToolCallMissingName() string { return In(i18n.Locale()).AiProtoToolCallMissingName() }
+
+// AiProtoToolCallMissingName says "tool call is missing a tool name"
+// in the language of msgs.
+func (msgs Messages) AiProtoToolCallMissingName() string {
+	return Catalog.Format(msgs.locale, "aiProtoToolCallMissingName", nil)
+}
+
+// AiProtoToolCallDuplicateID says "duplicate tool call IDs in one response"
+// in the language the app shows.
+func AiProtoToolCallDuplicateID() string { return In(i18n.Locale()).AiProtoToolCallDuplicateID() }
+
+// AiProtoToolCallDuplicateID says "duplicate tool call IDs in one response"
+// in the language of msgs.
+func (msgs Messages) AiProtoToolCallDuplicateID() string {
+	return Catalog.Format(msgs.locale, "aiProtoToolCallDuplicateID", nil)
+}
+
+// AiProtoToolCallEmptyArgs says "tool call arguments are empty"
+// in the language the app shows.
+func AiProtoToolCallEmptyArgs() string { return In(i18n.Locale()).AiProtoToolCallEmptyArgs() }
+
+// AiProtoToolCallEmptyArgs says "tool call arguments are empty"
+// in the language of msgs.
+func (msgs Messages) AiProtoToolCallEmptyArgs() string {
+	return Catalog.Format(msgs.locale, "aiProtoToolCallEmptyArgs", nil)
+}
+
+// AiProtoToolCallInvalidArgs says "tool call arguments are not a valid JSON object"
+// in the language the app shows.
+func AiProtoToolCallInvalidArgs() string { return In(i18n.Locale()).AiProtoToolCallInvalidArgs() }
+
+// AiProtoToolCallInvalidArgs says "tool call arguments are not a valid JSON object"
+// in the language of msgs.
+func (msgs Messages) AiProtoToolCallInvalidArgs() string {
+	return Catalog.Format(msgs.locale, "aiProtoToolCallInvalidArgs", nil)
+}
+
+// AiProtoBadContentBlock says "invalid or duplicate content block"
+// in the language the app shows.
+func AiProtoBadContentBlock() string { return In(i18n.Locale()).AiProtoBadContentBlock() }
+
+// AiProtoBadContentBlock says "invalid or duplicate content block"
+// in the language of msgs.
+func (msgs Messages) AiProtoBadContentBlock() string {
+	return Catalog.Format(msgs.locale, "aiProtoBadContentBlock", nil)
+}
+
+// AiProtoDeltaWithoutBlock says "received a delta for an unopened content block"
+// in the language the app shows.
+func AiProtoDeltaWithoutBlock() string { return In(i18n.Locale()).AiProtoDeltaWithoutBlock() }
+
+// AiProtoDeltaWithoutBlock says "received a delta for an unopened content block"
+// in the language of msgs.
+func (msgs Messages) AiProtoDeltaWithoutBlock() string {
+	return Catalog.Format(msgs.locale, "aiProtoDeltaWithoutBlock", nil)
+}
+
+// AiProtoCompletionWithoutResp says "completion event is missing its response object"
+// in the language the app shows.
+func AiProtoCompletionWithoutResp() string { return In(i18n.Locale()).AiProtoCompletionWithoutResp() }
+
+// AiProtoCompletionWithoutResp says "completion event is missing its response object"
+// in the language of msgs.
+func (msgs Messages) AiProtoCompletionWithoutResp() string {
+	return Catalog.Format(msgs.locale, "aiProtoCompletionWithoutResp", nil)
+}
+
 // AiFailureIncomplete says "Provider response ended before completion"
 // in the language the app shows.
 func AiFailureIncomplete() string { return In(i18n.Locale()).AiFailureIncomplete() }
@@ -16181,6 +16423,128 @@ func SnippetSendAction(name string) string { return In(i18n.Locale()).SnippetSen
 // in the language of msgs.
 func (msgs Messages) SnippetSendAction(name string) string {
 	return Catalog.Format(msgs.locale, "snippetSendAction", map[string]any{"name": name})
+}
+
+// SnippetVarsTitle says "Fill In Variables"
+// in the language the app shows.
+func SnippetVarsTitle() string { return In(i18n.Locale()).SnippetVarsTitle() }
+
+// SnippetVarsTitle says "Fill In Variables"
+// in the language of msgs.
+func (msgs Messages) SnippetVarsTitle() string {
+	return Catalog.Format(msgs.locale, "snippetVarsTitle", nil)
+}
+
+// SnippetVarsPreview says "Preview"
+// in the language the app shows.
+func SnippetVarsPreview() string { return In(i18n.Locale()).SnippetVarsPreview() }
+
+// SnippetVarsPreview says "Preview"
+// in the language of msgs.
+func (msgs Messages) SnippetVarsPreview() string {
+	return Catalog.Format(msgs.locale, "snippetVarsPreview", nil)
+}
+
+// SnippetVarRequired says "Required"
+// in the language the app shows.
+func SnippetVarRequired() string { return In(i18n.Locale()).SnippetVarRequired() }
+
+// SnippetVarRequired says "Required"
+// in the language of msgs.
+func (msgs Messages) SnippetVarRequired() string {
+	return Catalog.Format(msgs.locale, "snippetVarRequired", nil)
+}
+
+// SnippetVarInvalid says "{name} can't contain line breaks or control characters"
+// in the language the app shows.
+func SnippetVarInvalid(name string) string { return In(i18n.Locale()).SnippetVarInvalid(name) }
+
+// SnippetVarInvalid says "{name} can't contain line breaks or control characters"
+// in the language of msgs.
+func (msgs Messages) SnippetVarInvalid(name string) string {
+	return Catalog.Format(msgs.locale, "snippetVarInvalid", map[string]any{"name": name})
+}
+
+// SnippetVarsFound says "Variables: {names}"
+// in the language the app shows.
+func SnippetVarsFound(names string) string { return In(i18n.Locale()).SnippetVarsFound(names) }
+
+// SnippetVarsFound says "Variables: {names}"
+// in the language of msgs.
+func (msgs Messages) SnippetVarsFound(names string) string {
+	return Catalog.Format(msgs.locale, "snippetVarsFound", map[string]any{"names": names})
+}
+
+// SnippetVarsHint says "{required} asks for a value each time it's sent, {optional} comes with a default and {escape} types the braces as the…"
+// in the language the app shows.
+func SnippetVarsHint(required string, optional string, escape string) string {
+	return In(i18n.Locale()).SnippetVarsHint(required, optional, escape)
+}
+
+// SnippetVarsHint says "{required} asks for a value each time it's sent, {optional} comes with a default and {escape} types the braces as the…"
+// in the language of msgs.
+func (msgs Messages) SnippetVarsHint(required string, optional string, escape string) string {
+	return Catalog.Format(msgs.locale, "snippetVarsHint", map[string]any{"required": required, "optional": optional, "escape": escape})
+}
+
+// SnippetVarsAdd says "Add"
+// in the language the app shows.
+func SnippetVarsAdd() string { return In(i18n.Locale()).SnippetVarsAdd() }
+
+// SnippetVarsAdd says "Add"
+// in the language of msgs.
+func (msgs Messages) SnippetVarsAdd() string {
+	return Catalog.Format(msgs.locale, "snippetVarsAdd", nil)
+}
+
+// SnippetMoveUp says "Move Up"
+// in the language the app shows.
+func SnippetMoveUp() string { return In(i18n.Locale()).SnippetMoveUp() }
+
+// SnippetMoveUp says "Move Up"
+// in the language of msgs.
+func (msgs Messages) SnippetMoveUp() string {
+	return Catalog.Format(msgs.locale, "snippetMoveUp", nil)
+}
+
+// SnippetMoveDown says "Move Down"
+// in the language the app shows.
+func SnippetMoveDown() string { return In(i18n.Locale()).SnippetMoveDown() }
+
+// SnippetMoveDown says "Move Down"
+// in the language of msgs.
+func (msgs Messages) SnippetMoveDown() string {
+	return Catalog.Format(msgs.locale, "snippetMoveDown", nil)
+}
+
+// SnippetGroupMoveUp says "Move Group Up"
+// in the language the app shows.
+func SnippetGroupMoveUp() string { return In(i18n.Locale()).SnippetGroupMoveUp() }
+
+// SnippetGroupMoveUp says "Move Group Up"
+// in the language of msgs.
+func (msgs Messages) SnippetGroupMoveUp() string {
+	return Catalog.Format(msgs.locale, "snippetGroupMoveUp", nil)
+}
+
+// SnippetGroupMoveDown says "Move Group Down"
+// in the language the app shows.
+func SnippetGroupMoveDown() string { return In(i18n.Locale()).SnippetGroupMoveDown() }
+
+// SnippetGroupMoveDown says "Move Group Down"
+// in the language of msgs.
+func (msgs Messages) SnippetGroupMoveDown() string {
+	return Catalog.Format(msgs.locale, "snippetGroupMoveDown", nil)
+}
+
+// SnippetMoveFailed says "Couldn't move: {reason}"
+// in the language the app shows.
+func SnippetMoveFailed(reason string) string { return In(i18n.Locale()).SnippetMoveFailed(reason) }
+
+// SnippetMoveFailed says "Couldn't move: {reason}"
+// in the language of msgs.
+func (msgs Messages) SnippetMoveFailed(reason string) string {
+	return Catalog.Format(msgs.locale, "snippetMoveFailed", map[string]any{"reason": reason})
 }
 
 // AiFormat says "API format"
@@ -19315,11 +19679,11 @@ func (msgs Messages) ErrSerialSettings(device string) string {
 	return Catalog.Format(msgs.locale, "errSerialSettings", map[string]any{"device": device})
 }
 
-// MonitorStream says "Metrics need SSH. This pane is a Telnet or serial terminal."
+// MonitorStream says "Metrics need SSH. This pane is a Telnet, serial or ADB terminal."
 // in the language the app shows.
 func MonitorStream() string { return In(i18n.Locale()).MonitorStream() }
 
-// MonitorStream says "Metrics need SSH. This pane is a Telnet or serial terminal."
+// MonitorStream says "Metrics need SSH. This pane is a Telnet, serial or ADB terminal."
 // in the language of msgs.
 func (msgs Messages) MonitorStream() string {
 	return Catalog.Format(msgs.locale, "monitorStream", nil)
@@ -19395,6 +19759,158 @@ func (msgs Messages) ProtocolRdp() string {
 	return Catalog.Format(msgs.locale, "protocolRdp", nil)
 }
 
+// ProtocolAdb says "ADB"
+// in the language the app shows.
+func ProtocolAdb() string { return In(i18n.Locale()).ProtocolAdb() }
+
+// ProtocolAdb says "ADB"
+// in the language of msgs.
+func (msgs Messages) ProtocolAdb() string {
+	return Catalog.Format(msgs.locale, "protocolAdb", nil)
+}
+
+// AdbHostHint says "An Android device's shell, through this computer's adb. Install Android SDK Platform-Tools first; files, metrics and …"
+// in the language the app shows.
+func AdbHostHint() string { return In(i18n.Locale()).AdbHostHint() }
+
+// AdbHostHint says "An Android device's shell, through this computer's adb. Install Android SDK Platform-Tools first; files, metrics and …"
+// in the language of msgs.
+func (msgs Messages) AdbHostHint() string {
+	return Catalog.Format(msgs.locale, "adbHostHint", nil)
+}
+
+// FieldAdbDevice says "Device"
+// in the language the app shows.
+func FieldAdbDevice() string { return In(i18n.Locale()).FieldAdbDevice() }
+
+// FieldAdbDevice says "Device"
+// in the language of msgs.
+func (msgs Messages) FieldAdbDevice() string {
+	return Catalog.Format(msgs.locale, "fieldAdbDevice", nil)
+}
+
+// AdbDeviceHint says "A USB device's serial number, or IP:port for wireless debugging. On Android 11 and later, pair the device once with a…"
+// in the language the app shows.
+func AdbDeviceHint() string { return In(i18n.Locale()).AdbDeviceHint() }
+
+// AdbDeviceHint says "A USB device's serial number, or IP:port for wireless debugging. On Android 11 and later, pair the device once with a…"
+// in the language of msgs.
+func (msgs Messages) AdbDeviceHint() string {
+	return Catalog.Format(msgs.locale, "adbDeviceHint", nil)
+}
+
+// RefreshAdbDevices says "Refresh devices"
+// in the language the app shows.
+func RefreshAdbDevices() string { return In(i18n.Locale()).RefreshAdbDevices() }
+
+// RefreshAdbDevices says "Refresh devices"
+// in the language of msgs.
+func (msgs Messages) RefreshAdbDevices() string {
+	return Catalog.Format(msgs.locale, "refreshAdbDevices", nil)
+}
+
+// AdbSearching says "Looking for devices…"
+// in the language the app shows.
+func AdbSearching() string { return In(i18n.Locale()).AdbSearching() }
+
+// AdbSearching says "Looking for devices…"
+// in the language of msgs.
+func (msgs Messages) AdbSearching() string {
+	return Catalog.Format(msgs.locale, "adbSearching", nil)
+}
+
+// NoAdbDevices says "No devices found. Connect one with USB debugging on, or type its address."
+// in the language the app shows.
+func NoAdbDevices() string { return In(i18n.Locale()).NoAdbDevices() }
+
+// NoAdbDevices says "No devices found. Connect one with USB debugging on, or type its address."
+// in the language of msgs.
+func (msgs Messages) NoAdbDevices() string {
+	return Catalog.Format(msgs.locale, "noAdbDevices", nil)
+}
+
+// AdbStateUnauthorized says "not authorized"
+// in the language the app shows.
+func AdbStateUnauthorized() string { return In(i18n.Locale()).AdbStateUnauthorized() }
+
+// AdbStateUnauthorized says "not authorized"
+// in the language of msgs.
+func (msgs Messages) AdbStateUnauthorized() string {
+	return Catalog.Format(msgs.locale, "adbStateUnauthorized", nil)
+}
+
+// AdbStateUnavailable says "unavailable"
+// in the language the app shows.
+func AdbStateUnavailable() string { return In(i18n.Locale()).AdbStateUnavailable() }
+
+// AdbStateUnavailable says "unavailable"
+// in the language of msgs.
+func (msgs Messages) AdbStateUnavailable() string {
+	return Catalog.Format(msgs.locale, "adbStateUnavailable", nil)
+}
+
+// ErrAdbMissing says "adb wasn’t found. Install Android SDK Platform-Tools and add adb to your PATH."
+// in the language the app shows.
+func ErrAdbMissing() string { return In(i18n.Locale()).ErrAdbMissing() }
+
+// ErrAdbMissing says "adb wasn’t found. Install Android SDK Platform-Tools and add adb to your PATH."
+// in the language of msgs.
+func (msgs Messages) ErrAdbMissing() string {
+	return Catalog.Format(msgs.locale, "errAdbMissing", nil)
+}
+
+// ErrAdbServer says "The adb server couldn’t be started. Run adb start-server in a terminal to see why."
+// in the language the app shows.
+func ErrAdbServer() string { return In(i18n.Locale()).ErrAdbServer() }
+
+// ErrAdbServer says "The adb server couldn’t be started. Run adb start-server in a terminal to see why."
+// in the language of msgs.
+func (msgs Messages) ErrAdbServer() string {
+	return Catalog.Format(msgs.locale, "errAdbServer", nil)
+}
+
+// ErrAdbNoDevice says "{device} isn’t connected. Check the cable and that USB debugging is on, or for wireless debugging that the address …"
+// in the language the app shows.
+func ErrAdbNoDevice(device string) string { return In(i18n.Locale()).ErrAdbNoDevice(device) }
+
+// ErrAdbNoDevice says "{device} isn’t connected. Check the cable and that USB debugging is on, or for wireless debugging that the address …"
+// in the language of msgs.
+func (msgs Messages) ErrAdbNoDevice(device string) string {
+	return Catalog.Format(msgs.locale, "errAdbNoDevice", map[string]any{"device": device})
+}
+
+// ErrAdbUnauthorized says "{device} hasn’t allowed debugging from this computer. Unlock it and tap Allow, then try again."
+// in the language the app shows.
+func ErrAdbUnauthorized(device string) string { return In(i18n.Locale()).ErrAdbUnauthorized(device) }
+
+// ErrAdbUnauthorized says "{device} hasn’t allowed debugging from this computer. Unlock it and tap Allow, then try again."
+// in the language of msgs.
+func (msgs Messages) ErrAdbUnauthorized(device string) string {
+	return Catalog.Format(msgs.locale, "errAdbUnauthorized", map[string]any{"device": device})
+}
+
+// ErrAdbOffline says "{device} is offline. Reconnect it and try again."
+// in the language the app shows.
+func ErrAdbOffline(device string) string { return In(i18n.Locale()).ErrAdbOffline(device) }
+
+// ErrAdbOffline says "{device} is offline. Reconnect it and try again."
+// in the language of msgs.
+func (msgs Messages) ErrAdbOffline(device string) string {
+	return Catalog.Format(msgs.locale, "errAdbOffline", map[string]any{"device": device})
+}
+
+// ErrAdbConnect says "Couldn’t connect to {device}: {detail}. On Android 11 and later, pair it first with adb pair."
+// in the language the app shows.
+func ErrAdbConnect(device string, detail string) string {
+	return In(i18n.Locale()).ErrAdbConnect(device, detail)
+}
+
+// ErrAdbConnect says "Couldn’t connect to {device}: {detail}. On Android 11 and later, pair it first with adb pair."
+// in the language of msgs.
+func (msgs Messages) ErrAdbConnect(device string, detail string) string {
+	return Catalog.Format(msgs.locale, "errAdbConnect", map[string]any{"device": device, "detail": detail})
+}
+
 // RemoteDesktop says "Remote Desktop"
 // in the language the app shows.
 func RemoteDesktop() string { return In(i18n.Locale()).RemoteDesktop() }
@@ -19463,6 +19979,16 @@ func RdpSecurityHint() string { return In(i18n.Locale()).RdpSecurityHint() }
 // in the language of msgs.
 func (msgs Messages) RdpSecurityHint() string {
 	return Catalog.Format(msgs.locale, "rdpSecurityHint", nil)
+}
+
+// RdpSecurityStandardHint says "Standard RDP Security uses legacy encryption without TLS or NLA. Use it only when the server does not allow TLS or NLA."
+// in the language the app shows.
+func RdpSecurityStandardHint() string { return In(i18n.Locale()).RdpSecurityStandardHint() }
+
+// RdpSecurityStandardHint says "Standard RDP Security uses legacy encryption without TLS or NLA. Use it only when the server does not allow TLS or NLA."
+// in the language of msgs.
+func (msgs Messages) RdpSecurityStandardHint() string {
+	return Catalog.Format(msgs.locale, "rdpSecurityStandardHint", nil)
 }
 
 // FieldRdpResolution says "Resolution"
@@ -19565,11 +20091,11 @@ func (msgs Messages) RdpAdminSessionHint() string {
 	return Catalog.Format(msgs.locale, "rdpAdminSessionHint", nil)
 }
 
-// RdpManualLoginHint says "You sign in on the server's sign-in screen. Requires TLS security: Network Level Authentication needs a password here."
+// RdpManualLoginHint says "You sign in on the server's sign-in screen. Requires TLS or RDP security: Network Level Authentication needs a passwo…"
 // in the language the app shows.
 func RdpManualLoginHint() string { return In(i18n.Locale()).RdpManualLoginHint() }
 
-// RdpManualLoginHint says "You sign in on the server's sign-in screen. Requires TLS security: Network Level Authentication needs a password here."
+// RdpManualLoginHint says "You sign in on the server's sign-in screen. Requires TLS or RDP security: Network Level Authentication needs a passwo…"
 // in the language of msgs.
 func (msgs Messages) RdpManualLoginHint() string {
 	return Catalog.Format(msgs.locale, "rdpManualLoginHint", nil)
@@ -19823,6 +20349,36 @@ func RdpSecurityFailed() string { return In(i18n.Locale()).RdpSecurityFailed() }
 // in the language of msgs.
 func (msgs Messages) RdpSecurityFailed() string {
 	return Catalog.Format(msgs.locale, "rdpSecurityFailed", nil)
+}
+
+// RdpStandardRequired says "The server permits only Standard RDP Security. Choose RDP in the host's security settings, or enable TLS or NLA on th…"
+// in the language the app shows.
+func RdpStandardRequired() string { return In(i18n.Locale()).RdpStandardRequired() }
+
+// RdpStandardRequired says "The server permits only Standard RDP Security. Choose RDP in the host's security settings, or enable TLS or NLA on th…"
+// in the language of msgs.
+func (msgs Messages) RdpStandardRequired() string {
+	return Catalog.Format(msgs.locale, "rdpStandardRequired", nil)
+}
+
+// RdpNlaRequired says "The server requires Network Level Authentication (NLA). Choose Automatic or NLA in the host's security settings."
+// in the language the app shows.
+func RdpNlaRequired() string { return In(i18n.Locale()).RdpNlaRequired() }
+
+// RdpNlaRequired says "The server requires Network Level Authentication (NLA). Choose Automatic or NLA in the host's security settings."
+// in the language of msgs.
+func (msgs Messages) RdpNlaRequired() string {
+	return Catalog.Format(msgs.locale, "rdpNlaRequired", nil)
+}
+
+// RdpServerNoCert says "The server has no TLS certificate configured for RDP. Configure a certificate on the server, or choose RDP security."
+// in the language the app shows.
+func RdpServerNoCert() string { return In(i18n.Locale()).RdpServerNoCert() }
+
+// RdpServerNoCert says "The server has no TLS certificate configured for RDP. Configure a certificate on the server, or choose RDP security."
+// in the language of msgs.
+func (msgs Messages) RdpServerNoCert() string {
+	return Catalog.Format(msgs.locale, "rdpServerNoCert", nil)
 }
 
 // RdpLicenseFailed says "The server could not grant a remote desktop license."
@@ -20175,21 +20731,21 @@ func (msgs Messages) CredentialKeepPassword() string {
 	return Catalog.Format(msgs.locale, "credentialKeepPassword", nil)
 }
 
-// QuickStreamHint says "Also telnet://host:23 or serial://COM3?baud=9600"
+// QuickStreamHint says "Also telnet://host:23, serial://COM3?baud=9600 or adb://SERIAL"
 // in the language the app shows.
 func QuickStreamHint() string { return In(i18n.Locale()).QuickStreamHint() }
 
-// QuickStreamHint says "Also telnet://host:23 or serial://COM3?baud=9600"
+// QuickStreamHint says "Also telnet://host:23, serial://COM3?baud=9600 or adb://SERIAL"
 // in the language of msgs.
 func (msgs Messages) QuickStreamHint() string {
 	return Catalog.Format(msgs.locale, "quickStreamHint", nil)
 }
 
-// QuickStreamInvalid says "Type telnet://[user@]host[:port], or serial://DEVICE with baud, data, parity and stop settings."
+// QuickStreamInvalid says "Type telnet://[user@]host[:port], serial://DEVICE with baud, data, parity and stop settings, or adb://SERIAL or adb:/…"
 // in the language the app shows.
 func QuickStreamInvalid() string { return In(i18n.Locale()).QuickStreamInvalid() }
 
-// QuickStreamInvalid says "Type telnet://[user@]host[:port], or serial://DEVICE with baud, data, parity and stop settings."
+// QuickStreamInvalid says "Type telnet://[user@]host[:port], serial://DEVICE with baud, data, parity and stop settings, or adb://SERIAL or adb:/…"
 // in the language of msgs.
 func (msgs Messages) QuickStreamInvalid() string {
 	return Catalog.Format(msgs.locale, "quickStreamInvalid", nil)
@@ -21359,11 +21915,11 @@ func (msgs Messages) HistoryNoSession() string {
 	return Catalog.Format(msgs.locale, "historyNoSession", nil)
 }
 
-// HistoryStream says "Command history needs SSH or a local shell. This pane is a Telnet or serial terminal."
+// HistoryStream says "Command history needs SSH or a local shell. This pane is a Telnet, serial or ADB terminal."
 // in the language the app shows.
 func HistoryStream() string { return In(i18n.Locale()).HistoryStream() }
 
-// HistoryStream says "Command history needs SSH or a local shell. This pane is a Telnet or serial terminal."
+// HistoryStream says "Command history needs SSH or a local shell. This pane is a Telnet, serial or ADB terminal."
 // in the language of msgs.
 func (msgs Messages) HistoryStream() string {
 	return Catalog.Format(msgs.locale, "historyStream", nil)
@@ -23513,6 +24069,138 @@ func UploadFileModeInvalid() string { return In(i18n.Locale()).UploadFileModeInv
 // in the language of msgs.
 func (msgs Messages) UploadFileModeInvalid() string {
 	return Catalog.Format(msgs.locale, "uploadFileModeInvalid", nil)
+}
+
+// UnsafeUploadDir says "World-writable upload folders"
+// in the language the app shows.
+func UnsafeUploadDir() string { return In(i18n.Locale()).UnsafeUploadDir() }
+
+// UnsafeUploadDir says "World-writable upload folders"
+// in the language of msgs.
+func (msgs Messages) UnsafeUploadDir() string {
+	return Catalog.Format(msgs.locale, "unsafeUploadDir", nil)
+}
+
+// UnsafeUploadDirNote says "How to handle remote folders writable by everyone without the sticky bit (such as 777). Allowed uploads create fresh …"
+// in the language the app shows.
+func UnsafeUploadDirNote() string { return In(i18n.Locale()).UnsafeUploadDirNote() }
+
+// UnsafeUploadDirNote says "How to handle remote folders writable by everyone without the sticky bit (such as 777). Allowed uploads create fresh …"
+// in the language of msgs.
+func (msgs Messages) UnsafeUploadDirNote() string {
+	return Catalog.Format(msgs.locale, "unsafeUploadDirNote", nil)
+}
+
+// UnsafeUploadAsk says "Ask"
+// in the language the app shows.
+func UnsafeUploadAsk() string { return In(i18n.Locale()).UnsafeUploadAsk() }
+
+// UnsafeUploadAsk says "Ask"
+// in the language of msgs.
+func (msgs Messages) UnsafeUploadAsk() string {
+	return Catalog.Format(msgs.locale, "unsafeUploadAsk", nil)
+}
+
+// UnsafeUploadAllow says "Allow"
+// in the language the app shows.
+func UnsafeUploadAllow() string { return In(i18n.Locale()).UnsafeUploadAllow() }
+
+// UnsafeUploadAllow says "Allow"
+// in the language of msgs.
+func (msgs Messages) UnsafeUploadAllow() string {
+	return Catalog.Format(msgs.locale, "unsafeUploadAllow", nil)
+}
+
+// UnsafeUploadDeny says "Deny"
+// in the language the app shows.
+func UnsafeUploadDeny() string { return In(i18n.Locale()).UnsafeUploadDeny() }
+
+// UnsafeUploadDeny says "Deny"
+// in the language of msgs.
+func (msgs Messages) UnsafeUploadDeny() string {
+	return Catalog.Format(msgs.locale, "unsafeUploadDeny", nil)
+}
+
+// UnsafeUploadTitle says "Folder is writable by everyone"
+// in the language the app shows.
+func UnsafeUploadTitle() string { return In(i18n.Locale()).UnsafeUploadTitle() }
+
+// UnsafeUploadTitle says "Folder is writable by everyone"
+// in the language of msgs.
+func (msgs Messages) UnsafeUploadTitle() string {
+	return Catalog.Format(msgs.locale, "unsafeUploadTitle", nil)
+}
+
+// UnsafeUploadMessage says "“{folder}” is writable by everyone without the sticky bit (such as 777). Other local users on this server may rep…"
+// in the language the app shows.
+func UnsafeUploadMessage(folder string) string { return In(i18n.Locale()).UnsafeUploadMessage(folder) }
+
+// UnsafeUploadMessage says "“{folder}” is writable by everyone without the sticky bit (such as 777). Other local users on this server may rep…"
+// in the language of msgs.
+func (msgs Messages) UnsafeUploadMessage(folder string) string {
+	return Catalog.Format(msgs.locale, "unsafeUploadMessage", map[string]any{"folder": folder})
+}
+
+// UnsafeUploadMessageMany says "“{folder}” and {more} other folders are writable by everyone without the sticky bit (such as 777). Other local us…"
+// in the language the app shows.
+func UnsafeUploadMessageMany(folder string, more string) string {
+	return In(i18n.Locale()).UnsafeUploadMessageMany(folder, more)
+}
+
+// UnsafeUploadMessageMany says "“{folder}” and {more} other folders are writable by everyone without the sticky bit (such as 777). Other local us…"
+// in the language of msgs.
+func (msgs Messages) UnsafeUploadMessageMany(folder string, more string) string {
+	return Catalog.Format(msgs.locale, "unsafeUploadMessageMany", map[string]any{"folder": folder, "more": more})
+}
+
+// UnsafeUploadAdvice says "If others do not need write access, run chmod o-w or add the sticky bit (chmod +t). Continuing uploads with a fresh e…"
+// in the language the app shows.
+func UnsafeUploadAdvice() string { return In(i18n.Locale()).UnsafeUploadAdvice() }
+
+// UnsafeUploadAdvice says "If others do not need write access, run chmod o-w or add the sticky bit (chmod +t). Continuing uploads with a fresh e…"
+// in the language of msgs.
+func (msgs Messages) UnsafeUploadAdvice() string {
+	return Catalog.Format(msgs.locale, "unsafeUploadAdvice", nil)
+}
+
+// UnsafeUploadRememberOne says "Don’t ask again for this folder during this session"
+// in the language the app shows.
+func UnsafeUploadRememberOne() string { return In(i18n.Locale()).UnsafeUploadRememberOne() }
+
+// UnsafeUploadRememberOne says "Don’t ask again for this folder during this session"
+// in the language of msgs.
+func (msgs Messages) UnsafeUploadRememberOne() string {
+	return Catalog.Format(msgs.locale, "unsafeUploadRememberOne", nil)
+}
+
+// UnsafeUploadRememberMany says "Don’t ask again for these folders during this session"
+// in the language the app shows.
+func UnsafeUploadRememberMany() string { return In(i18n.Locale()).UnsafeUploadRememberMany() }
+
+// UnsafeUploadRememberMany says "Don’t ask again for these folders during this session"
+// in the language of msgs.
+func (msgs Messages) UnsafeUploadRememberMany() string {
+	return Catalog.Format(msgs.locale, "unsafeUploadRememberMany", nil)
+}
+
+// UnsafeUploadProceed says "Upload Anyway"
+// in the language the app shows.
+func UnsafeUploadProceed() string { return In(i18n.Locale()).UnsafeUploadProceed() }
+
+// UnsafeUploadProceed says "Upload Anyway"
+// in the language of msgs.
+func (msgs Messages) UnsafeUploadProceed() string {
+	return Catalog.Format(msgs.locale, "unsafeUploadProceed", nil)
+}
+
+// UnsafeCopyProceed says "Copy Anyway"
+// in the language the app shows.
+func UnsafeCopyProceed() string { return In(i18n.Locale()).UnsafeCopyProceed() }
+
+// UnsafeCopyProceed says "Copy Anyway"
+// in the language of msgs.
+func (msgs Messages) UnsafeCopyProceed() string {
+	return Catalog.Format(msgs.locale, "unsafeCopyProceed", nil)
 }
 
 // ExternalEditorsSheetNote says "A file opens in the first editor whose files match its name, even one the app takes for binary; an editor with no fil…"

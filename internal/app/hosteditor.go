@@ -68,6 +68,9 @@ type hostForm struct {
 	// preConnectTimeout its time in seconds as typed, "" the default
 	preConnect, preConnectOrig string
 	preConnectTimeout          string
+	// connectTimeout is how long, in seconds as typed, dialing an SSH or
+	// Telnet host may take (Host.ConnectTimeout), "" the default
+	connectTimeout string
 	// encoding is the output encoding of the host's new terminals
 	// (Host.Encoding)
 	encoding vt.OutputEncoding
@@ -174,7 +177,10 @@ func (a *App) openEditor(h *assets.Host) {
 		f.metricsIdx = metricsIndex(h.Metrics)
 		f.jumps = slices.Clone(h.JumpChain)
 		f.proxy = h.ProxyID
-		f.netOpen = f.proxy != "" || len(f.jumps) > 0
+		if h.ConnectTimeout > 0 {
+			f.connectTimeout = strconv.Itoa(h.ConnectTimeout)
+		}
+		f.netOpen = f.proxy != "" || len(f.jumps) > 0 || f.connectTimeout != ""
 		f.termDir, f.remoteDir, f.localDir = h.TerminalDir, h.RemoteDir, h.LocalDir
 		f.tmux = h.Tmux
 		if h.SSH() && h.Startup {
@@ -293,7 +299,8 @@ func fieldError(m locales.Messages, err error) string {
 		return m.ErrGeneric(secretStoreErrorText(m, err))
 	}
 	label := map[string]string{"name": m.FieldName(), "address": m.FieldHost(), "port": m.FieldPort(),
-		"user": m.FieldUser(), "auth": m.FieldAuth(), "credential": m.FieldAuth(), "device": m.FieldDevice()}[fe.Field]
+		"user": m.FieldUser(), "auth": m.FieldAuth(), "credential": m.FieldAuth(), "device": m.FieldDevice(),
+		"adbDevice": m.FieldAdbDevice()}[fe.Field]
 	switch {
 	case fe.Field == "port":
 		return m.InvalidPort()
@@ -331,9 +338,10 @@ func (a *App) SaveForm(m locales.Messages) bool {
 	if f.addingGroup && !a.addHostGroup(m, f) {
 		return false
 	}
-	// A serial host has no port: its line is its address.
+	// A serial host has no port: its line is its address. An ADB host's
+	// device names its port, if it has one.
 	port, err := 0, error(nil)
-	if f.protocol() != assets.ProtoSerial {
+	if p := f.protocol(); p != assets.ProtoSerial && p != assets.ProtoADB {
 		port, err = strconv.Atoi(strings.TrimSpace(f.port))
 		if err != nil || port < 1 || port > 65535 {
 			f.err = m.InvalidPort()
@@ -397,6 +405,15 @@ func (a *App) SaveForm(m locales.Messages) bool {
 			return false
 		}
 		h.PreConnectTimeout = n
+	}
+	h.ConnectTimeout = 0
+	if t := strings.TrimSpace(f.connectTimeout); (h.SSH() || h.Protocol == assets.ProtoTelnet) && t != "" {
+		n, err := strconv.Atoi(t)
+		if err != nil || n < 1 || n > assets.ConnectMaxTimeout {
+			f.err, f.netOpen = m.ConnectTimeoutInvalid(strconv.Itoa(assets.ConnectMaxTimeout)), true
+			return false
+		}
+		h.ConnectTimeout = n
 	}
 	h.OSC52 = osc52CodeFrom(m, f)
 	mode := ""
@@ -546,9 +563,18 @@ func (a *App) editorView(c *ui.Context, m locales.Messages) {
 						if proto == assets.ProtoRDP {
 							ui.Field(c, "", func() { ui.Text(c, m.RdpHostHint()).FontSize(theme.Caption).TextColor(tok.TextMuted) })
 						}
-						if proto == assets.ProtoSerial {
+						if proto == assets.ProtoADB {
+							ui.Field(c, "", func() { ui.Text(c, m.AdbHostHint()).FontSize(theme.Caption).TextColor(tok.TextMuted) })
+						}
+						// An Android device's shell is reached through the adb
+						// server: no user, login or network of its own.
+						isADB := proto == assets.ProtoADB
+						switch proto {
+						case assets.ProtoSerial:
 							a.serialFields(c, m, tok, f)
-						} else {
+						case assets.ProtoADB:
+							a.adbFields(c, m, tok, f)
+						default:
 							ui.Field(c, m.FieldHost(), func() { formTextInput(c.Key("f:addr"), &f.address).Placeholder("example.com") })
 							ui.Field(c, m.FieldPort(), func() { formTextInput(c.Key("f:port"), &f.port).Width(90) })
 						}
@@ -556,34 +582,15 @@ func (a *App) editorView(c *ui.Context, m locales.Messages) {
 						if proto == assets.ProtoRDP {
 							userHint = "Administrator"
 						}
-						ui.Field(c, m.FieldUser(), func() { formTextInput(c.Key("f:user"), &f.user).Placeholder(userHint) })
+						if !isADB {
+							ui.Field(c, m.FieldUser(), func() { formTextInput(c.Key("f:user"), &f.user).Placeholder(userHint) })
+						}
 						ui.Field(c, m.FieldGroup(), func() { a.hostGroupField(c, m, f) })
 						ui.Field(c, m.FieldAppearance(), func() { a.lookFields(c, m, tok, &f.icon, &f.emoji, &f.color, m.AutoIcon(), m.AutoColor()) })
-						ui.Field(c, m.FieldAuth(), func() {
-							if f.auth == "" {
-								f.auth = a.authLabel(m, f.orig)
-							}
-							var labels []string
-							for _, ch := range a.protoAuthChoices(m, proto) {
-								labels = append(labels, ch.label)
-							}
-							labels = append(labels, m.NewCredentialChoice())
-							prev := f.auth
-							if formSelect(c.Key("f:auth"), &f.auth, labels).Label(m.FieldAuth()).Changed() && f.auth == m.NewCredentialChoice() {
-								// The credential sheet replaces the editor, then
-								// comes back with the new credential chosen.
-								f.auth = prev
-								a.openCredForm(nil, f)
-								a.editing = false
-							}
-						})
-						a.hostSecretFields(c, m, tok, f)
-						if proto == assets.ProtoRDP && f.auth == m.AuthManual() {
-							ui.Field(c, "", func() { ui.Text(c, m.RdpManualLoginHint()).FontSize(theme.Caption).TextColor(tok.TextMuted) })
-						} else if proto != assets.ProtoSSH && proto != assets.ProtoRDP && f.auth != m.AuthManual() {
-							ui.Field(c, "", func() { ui.Text(c, m.AutoLoginHint()).FontSize(theme.Caption).TextColor(tok.TextMuted) })
+						if !isADB {
+							a.hostLoginFields(c, m, tok, f, proto)
 						}
-						if proto != assets.ProtoSerial {
+						if proto != assets.ProtoSerial && !isADB {
 							ui.Field(c, "", func() {
 								ui.Collapsible(c.Key("f:net"), m.Network(), &f.netOpen, func() {
 									a.networkFields(c, m, tok, f)
@@ -617,7 +624,7 @@ func (a *App) editorView(c *ui.Context, m locales.Messages) {
 							})
 						} else if proto == assets.ProtoRDP {
 							a.rdpFields(c, m, tok, f)
-						} else {
+						} else if !isADB {
 							a.streamTermFields(c, m, tok, f)
 						}
 						if proto != assets.ProtoRDP {
@@ -677,7 +684,7 @@ func (a *App) editorView(c *ui.Context, m locales.Messages) {
 				})
 			})
 		}), tok)
-		if !a.editing && (a.credForm == nil || a.credForm.back != f) && !a.proxyKeeps(f) {
+		if !a.editing && (a.credForm == nil || a.credForm.back != f) && !a.proxyKeeps(f) && !a.snippetVarsKeep(f) {
 			a.form = nil
 		}
 	}
@@ -691,6 +698,35 @@ func (a *App) editorView(c *ui.Context, m locales.Messages) {
 			id := a.deleteID
 			a.runSecretAction(func() error { return a.DeleteHost(id) }, func(err error) { a.toastError(a.inUseText(m, err)) })
 		}
+	}
+}
+
+// hostLoginFields are the editor's login: how the host of proto logs in,
+// the secrets saved for it and what that login does.
+func (a *App) hostLoginFields(c *ui.Context, m locales.Messages, tok theme.Tokens, f *hostForm, proto assets.Protocol) {
+	ui.Field(c, m.FieldAuth(), func() {
+		if f.auth == "" {
+			f.auth = a.authLabel(m, f.orig)
+		}
+		var labels []string
+		for _, ch := range a.protoAuthChoices(m, proto) {
+			labels = append(labels, ch.label)
+		}
+		labels = append(labels, m.NewCredentialChoice())
+		prev := f.auth
+		if formSelect(c.Key("f:auth"), &f.auth, labels).Label(m.FieldAuth()).Changed() && f.auth == m.NewCredentialChoice() {
+			// The credential sheet replaces the editor, then
+			// comes back with the new credential chosen.
+			f.auth = prev
+			a.openCredForm(nil, f)
+			a.editing = false
+		}
+	})
+	a.hostSecretFields(c, m, tok, f)
+	if proto == assets.ProtoRDP && f.auth == m.AuthManual() {
+		ui.Field(c, "", func() { ui.Text(c, m.RdpManualLoginHint()).FontSize(theme.Caption).TextColor(tok.TextMuted) })
+	} else if proto != assets.ProtoSSH && proto != assets.ProtoRDP && f.auth != m.AuthManual() {
+		ui.Field(c, "", func() { ui.Text(c, m.AutoLoginHint()).FontSize(theme.Caption).TextColor(tok.TextMuted) })
 	}
 }
 
@@ -709,6 +745,13 @@ func (a *App) networkFields(c *ui.Context, m locales.Messages, tok theme.Tokens,
 					}
 				}}).Grow(1)
 		})
+		if p := f.protocol(); p == assets.ProtoSSH || p == assets.ProtoTelnet {
+			ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
+				ui.Text(c, m.ConnectTimeout()).FontSize(theme.Footnote).TextColor(tok.TextMuted).Width(92)
+				formTextInput(c.Key("f:conntimeout"), &f.connectTimeout).Label(m.ConnectTimeout()).
+					Placeholder(strconv.Itoa(int(session.DefaultTimeout / time.Second))).Grow(1)
+			})
+		}
 		// Telnet goes through a proxy only: jump hosts are SSH. A remote
 		// desktop is reached through them too.
 		if p := f.protocol(); p != assets.ProtoSSH && p != assets.ProtoRDP {
@@ -838,16 +881,27 @@ func (a *App) addStartupSnippet(m locales.Messages, f *hostForm, id string) {
 		})
 		return
 	}
-	text, err := a.snippetContent(id)
-	if err != nil {
+	n, ok := a.store.Snippet(id)
+	body, err := a.snippetContent(id)
+	if err != nil || !ok {
 		f.err = m.StartupSnippetUnreadable()
 		return
 	}
-	if strings.TrimSpace(f.startup) != "" {
-		text = strings.TrimRight(f.startup, "\r\n") + "\n" + text
+	// The commands run with no one to ask, so the variables are filled in
+	// as the snippet is added, in a sheet in place of the editor's.
+	to := snippetVarsFor{submit: locales.Messages.SnippetVarsAdd, owner: f,
+		leave: func() { a.editing = false },
+		back:  func() { a.form, a.editing = f, true }}
+	if err := a.fillSnippet(n.Name, body, to, func(text string) error {
+		if strings.TrimSpace(f.startup) != "" {
+			text = strings.TrimRight(f.startup, "\r\n") + "\n" + text
+		}
+		f.startup = text
+		f.startupGen++
+		return nil
+	}); err != nil {
+		f.err = m.StartupSnippetUnreadable()
 	}
-	f.startup = text
-	f.startupGen++
 }
 
 // startupText is the editor's startup commands as saved: one per line,
