@@ -271,13 +271,12 @@ func TestFullScreen(t *testing.T) {
 	if err != nil || res.Status != FullScreen || f.sent() != "" {
 		t.Fatalf("%+v %v typed %q", res, err, f.sent())
 	}
-	// The device's reply runs on another goroutine. On a busy Windows
-	// runner that can start after the short settle, and Key then reports
-	// the program still full-screen. Wait long enough for the reply to
-	// leave the alternate screen.
-	quit := fast
-	quit.Settle = 500 * time.Millisecond
-	res, err = Key(t.Context(), f, "q", quit)
+	// A full-screen program still drawn once the output settles ends the
+	// wait, so the settle outlasts the fake's reply even on Windows, whose
+	// timers and a busy runner can hold it past fast's 30 ms.
+	o := fast
+	o.Settle = 500 * time.Millisecond
+	res, err = Key(t.Context(), f, "q", o)
 	if err != nil || res.Status != AtPrompt || f.sent() != "q" {
 		t.Fatalf("%+v %v typed %q", res, err, f.sent())
 	}

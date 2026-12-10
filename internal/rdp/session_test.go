@@ -68,16 +68,17 @@ func TestRDPSessionTLSDesktop(t *testing.T) {
 				}
 			}
 			s.Key(0x1e, false, true)
-			// serveTestDesktop closes inputSeen and then sends a nil error.
-			// Both can be ready, and select may take the nil completion.
-			serverDone := false
 			select {
 			case <-inputSeen:
 			case err := <-serverErr:
-				if err != nil {
+				// The server logs off as soon as it has seen the input, so
+				// both may be ready at once: its result is checked below.
+				select {
+				case <-inputSeen:
+					serverErr <- err
+				default:
 					t.Fatalf("server before input: %v", err)
 				}
-				serverDone = true
 			case <-time.After(3 * time.Second):
 				t.Fatal("server did not receive a key event")
 			}
@@ -85,10 +86,8 @@ func TestRDPSessionTLSDesktop(t *testing.T) {
 			if kind, reason := Classify(s.Status().Err); kind != KindServer || reason != ReasonLoggedOff || s.Status().Attempt != 0 {
 				t.Fatalf("final status %+v, classified %d %d", s.Status(), kind, reason)
 			}
-			if !serverDone {
-				if err := <-serverErr; err != nil {
-					t.Fatal(err)
-				}
+			if err := <-serverErr; err != nil {
+				t.Fatal(err)
 			}
 		})
 	}
