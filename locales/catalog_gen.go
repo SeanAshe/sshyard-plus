@@ -1415,6 +1415,76 @@ func (msgs Messages) ReturnToFolderNote() string {
 	return Catalog.Format(msgs.locale, "returnToFolderNote", nil)
 }
 
+// ExitClose says "When the shell exits"
+// in the language the app shows.
+func ExitClose() string { return In(i18n.Locale()).ExitClose() }
+
+// ExitClose says "When the shell exits"
+// in the language of msgs.
+func (msgs Messages) ExitClose() string {
+	return Catalog.Format(msgs.locale, "exitClose", nil)
+}
+
+// ExitCloseNote says "Closes an SSH or local terminal pane once its shell exits. Close on success closes it only when the shell exited with…"
+// in the language the app shows.
+func ExitCloseNote() string { return In(i18n.Locale()).ExitCloseNote() }
+
+// ExitCloseNote says "Closes an SSH or local terminal pane once its shell exits. Close on success closes it only when the shell exited with…"
+// in the language of msgs.
+func (msgs Messages) ExitCloseNote() string {
+	return Catalog.Format(msgs.locale, "exitCloseNote", nil)
+}
+
+// ExitCloseFollow says "Follow global"
+// in the language the app shows.
+func ExitCloseFollow() string { return In(i18n.Locale()).ExitCloseFollow() }
+
+// ExitCloseFollow says "Follow global"
+// in the language of msgs.
+func (msgs Messages) ExitCloseFollow() string {
+	return Catalog.Format(msgs.locale, "exitCloseFollow", nil)
+}
+
+// ExitCloseNever says "Keep"
+// in the language the app shows.
+func ExitCloseNever() string { return In(i18n.Locale()).ExitCloseNever() }
+
+// ExitCloseNever says "Keep"
+// in the language of msgs.
+func (msgs Messages) ExitCloseNever() string {
+	return Catalog.Format(msgs.locale, "exitCloseNever", nil)
+}
+
+// ExitCloseSuccess says "Close on success"
+// in the language the app shows.
+func ExitCloseSuccess() string { return In(i18n.Locale()).ExitCloseSuccess() }
+
+// ExitCloseSuccess says "Close on success"
+// in the language of msgs.
+func (msgs Messages) ExitCloseSuccess() string {
+	return Catalog.Format(msgs.locale, "exitCloseSuccess", nil)
+}
+
+// ExitCloseAlways says "Always close"
+// in the language the app shows.
+func ExitCloseAlways() string { return In(i18n.Locale()).ExitCloseAlways() }
+
+// ExitCloseAlways says "Always close"
+// in the language of msgs.
+func (msgs Messages) ExitCloseAlways() string {
+	return Catalog.Format(msgs.locale, "exitCloseAlways", nil)
+}
+
+// StateExitedCode says "Session ended (exit code {code})"
+// in the language the app shows.
+func StateExitedCode(code string) string { return In(i18n.Locale()).StateExitedCode(code) }
+
+// StateExitedCode says "Session ended (exit code {code})"
+// in the language of msgs.
+func (msgs Messages) StateExitedCode(code string) string {
+	return Catalog.Format(msgs.locale, "stateExitedCode", map[string]any{"code": code})
+}
+
 // Copy says "Copy"
 // in the language the app shows.
 func Copy() string { return In(i18n.Locale()).Copy() }
@@ -6037,11 +6107,11 @@ func (msgs Messages) MetricsReasonParse() string {
 	return Catalog.Format(msgs.locale, "metricsReasonParse", nil)
 }
 
-// MetricsReasonTimeout says "The metrics command stopped responding. Retry from the bar's menu."
+// MetricsReasonTimeout says "The metrics command stopped responding."
 // in the language the app shows.
 func MetricsReasonTimeout() string { return In(i18n.Locale()).MetricsReasonTimeout() }
 
-// MetricsReasonTimeout says "The metrics command stopped responding. Retry from the bar's menu."
+// MetricsReasonTimeout says "The metrics command stopped responding."
 // in the language of msgs.
 func (msgs Messages) MetricsReasonTimeout() string {
 	return Catalog.Format(msgs.locale, "metricsReasonTimeout", nil)
@@ -6055,6 +6125,36 @@ func MetricsRetry() string { return In(i18n.Locale()).MetricsRetry() }
 // in the language of msgs.
 func (msgs Messages) MetricsRetry() string {
 	return Catalog.Format(msgs.locale, "metricsRetry", nil)
+}
+
+// MetricsDetailServer says "Server: {reply}"
+// in the language the app shows.
+func MetricsDetailServer(reply string) string { return In(i18n.Locale()).MetricsDetailServer(reply) }
+
+// MetricsDetailServer says "Server: {reply}"
+// in the language of msgs.
+func (msgs Messages) MetricsDetailServer(reply string) string {
+	return Catalog.Format(msgs.locale, "metricsDetailServer", map[string]any{"reply": reply})
+}
+
+// MetricsDetailExit says "Exit code: {code}"
+// in the language the app shows.
+func MetricsDetailExit(code string) string { return In(i18n.Locale()).MetricsDetailExit(code) }
+
+// MetricsDetailExit says "Exit code: {code}"
+// in the language of msgs.
+func (msgs Messages) MetricsDetailExit(code string) string {
+	return Catalog.Format(msgs.locale, "metricsDetailExit", map[string]any{"code": code})
+}
+
+// MetricsDetailOutput says "Unexpected output: {line}"
+// in the language the app shows.
+func MetricsDetailOutput(line string) string { return In(i18n.Locale()).MetricsDetailOutput(line) }
+
+// MetricsDetailOutput says "Unexpected output: {line}"
+// in the language of msgs.
+func (msgs Messages) MetricsDetailOutput(line string) string {
+	return Catalog.Format(msgs.locale, "metricsDetailOutput", map[string]any{"line": line})
 }
 
 // MetricsDash says "—"
@@ -6223,6 +6323,18 @@ func MetricsNoCores() string { return In(i18n.Locale()).MetricsNoCores() }
 // in the language of msgs.
 func (msgs Messages) MetricsNoCores() string {
 	return Catalog.Format(msgs.locale, "metricsNoCores", nil)
+}
+
+// MetricsCoresShown says "Showing the first {shown} of {total} cores."
+// in the language the app shows.
+func MetricsCoresShown(shown string, total string) string {
+	return In(i18n.Locale()).MetricsCoresShown(shown, total)
+}
+
+// MetricsCoresShown says "Showing the first {shown} of {total} cores."
+// in the language of msgs.
+func (msgs Messages) MetricsCoresShown(shown string, total string) string {
+	return Catalog.Format(msgs.locale, "metricsCoresShown", map[string]any{"shown": shown, "total": total})
 }
 
 // MetricsDiskTitle says "Disk"
@@ -8651,6 +8763,18 @@ func CpuCores(count int) string { return In(i18n.Locale()).CpuCores(count) }
 // in the language of msgs.
 func (msgs Messages) CpuCores(count int) string {
 	return Catalog.Format(msgs.locale, "cpuCores", map[string]any{"count": count})
+}
+
+// CpuCoresShown says "{shown} / {total} cores"
+// in the language the app shows.
+func CpuCoresShown(shown string, total string) string {
+	return In(i18n.Locale()).CpuCoresShown(shown, total)
+}
+
+// CpuCoresShown says "{shown} / {total} cores"
+// in the language of msgs.
+func (msgs Messages) CpuCoresShown(shown string, total string) string {
+	return Catalog.Format(msgs.locale, "cpuCoresShown", map[string]any{"shown": shown, "total": total})
 }
 
 // CpuUsage says "Average usage"

@@ -1,6 +1,7 @@
 package session
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"math"
@@ -33,14 +34,33 @@ const (
 // reconnect does not run it again.
 var metricsQuiet = 15 * time.Second
 
-// ErrTruncated is a frame that was cut off or longer than 4 KB.
+// FailDetail is what is known of a collector's failure beyond its
+// reason: what the server answered, never the script or the command line.
+// It stays in memory, for the user to read; the zero value knows nothing.
+type FailDetail struct {
+	// Exit is the command's exit status when HasExit.
+	Exit    int
+	HasExit bool
+	// Server is the server's own reason for refusing the channel.
+	Server string
+	// Line is the first output that was not a metrics frame, cleaned and
+	// cut to maxDetail runes.
+	Line string
+}
+
+// maxDetail bounds the runes of a FailDetail's texts.
+const maxDetail = 120
+
+// ErrTruncated is a frame that was cut off or longer than maxFrame.
 // ErrGarbage is output that is not a metrics frame.
 var (
 	ErrTruncated = errors.New("session: metrics frame truncated")
 	ErrGarbage   = errors.New("session: metrics frame unreadable")
 )
 
-const maxFrame = 4096
+// maxFrame bounds a frame: 512 core rows of long-running counters and the
+// host's other rows fit well inside it.
+const maxFrame = 64 << 10
 
 // CPU counters are cumulative jiffies (or ticks) since boot.
 type CPU struct {
@@ -559,13 +579,37 @@ func putVol(s *Sample, v Vol) {
 // the first error.
 type Decoder struct {
 	buf  []byte
+	off  int // bytes of buf already split into lines
 	body []byte
 	in   bool
+	bad  string
+}
+
+// Bad is the line that made Write return ErrGarbage, as it came: a line
+// outside a frame, or the first line of a frame that did not read. It is
+// empty before that, and for ErrTruncated.
+func (d *Decoder) Bad() string { return d.bad }
+
+// badLine is the first line of a frame body that ParseFrame refuses.
+func badLine(body string) string {
+	for _, line := range strings.Split(strings.ReplaceAll(body, "\r", ""), "\n") {
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+		if _, err := ParseFrame(line); err != nil {
+			return line
+		}
+	}
+	return ""
 }
 
 // Write appends p and returns the frames that finished with this write.
 func (d *Decoder) Write(p []byte) ([]Sample, error) {
 	var out []Sample
+	if d.off > 0 {
+		d.buf = append(d.buf[:0], d.buf[d.off:]...)
+		d.off = 0
+	}
 	d.buf = append(d.buf, p...)
 	for {
 		if !d.in {
@@ -583,6 +627,7 @@ func (d *Decoder) Write(p []byte) ([]Sample, error) {
 				d.in = true
 				d.body = d.body[:0]
 			default:
+				d.bad = line
 				return out, ErrGarbage
 			}
 			continue
@@ -592,16 +637,18 @@ func (d *Decoder) Write(p []byte) ([]Sample, error) {
 			return out, err
 		}
 		if !ok {
-			if len(d.body)+len(d.buf) > maxFrame {
+			if len(d.body)+len(d.buf)-d.off > maxFrame {
 				return out, ErrTruncated
 			}
 			return out, nil
 		}
 		if line == ">>>" {
-			s, perr := ParseFrame(string(d.body))
+			body := string(d.body)
+			s, perr := ParseFrame(body)
 			d.body = d.body[:0]
 			d.in = false
 			if perr != nil {
+				d.bad = badLine(body)
 				return out, perr
 			}
 			out = append(out, s)
@@ -617,25 +664,27 @@ func (d *Decoder) Write(p []byte) ([]Sample, error) {
 
 // Close reports a frame that was still open, or a half-read line.
 func (d *Decoder) Close() error {
-	if d.in || len(strings.TrimSpace(string(d.buf))) > 0 {
+	if d.in || len(bytes.TrimSpace(d.buf[d.off:])) > 0 {
 		return ErrTruncated
 	}
 	return nil
 }
 
 // nextLine returns the next line. ok is false when the line is not
-// finished yet. A line over 4 KB, or an unfinished buffer over 4 KB
-// outside a frame, is truncated.
+// finished yet. A line over maxFrame, or an unfinished buffer over
+// maxFrame outside a frame, is truncated. It only moves off along buf, so
+// a frame's lines are not copied again for each line.
 func (d *Decoder) nextLine() (string, bool, error) {
-	i := strings.IndexByte(string(d.buf), '\n')
+	rest := d.buf[d.off:]
+	i := bytes.IndexByte(rest, '\n')
 	if i < 0 {
-		if !d.in && len(d.buf) > maxFrame {
+		if !d.in && len(rest) > maxFrame {
 			return "", false, ErrTruncated
 		}
 		return "", false, nil
 	}
-	line := strings.TrimRight(string(d.buf[:i]), "\r")
-	d.buf = append([]byte(nil), d.buf[i+1:]...)
+	line := string(bytes.TrimRight(rest[:i], "\r"))
+	d.off += i + 1
 	if len(line) > maxFrame {
 		return "", false, ErrTruncated
 	}
@@ -770,6 +819,7 @@ type Collector struct {
 	stuck    bool          // a timeout: a new client does not run the command again
 	quiet    time.Duration // metricsQuiet when made
 	reason   string
+	detail   FailDetail
 	reading  Reading
 	prev     Sample
 	prevAt   time.Time
@@ -817,6 +867,7 @@ func (c *Collector) Start(client *ssh.Client, interval int, mount string) {
 	if !same {
 		c.failed = false
 		c.reason = ""
+		c.detail = FailDetail{}
 		c.reading = Reading{}
 		c.havePrev = false
 		c.prev = Sample{}
@@ -860,6 +911,7 @@ func (c *Collector) Retry() {
 		return
 	}
 	c.failed, c.stuck, c.reason, c.client = false, false, "", nil
+	c.detail = FailDetail{}
 }
 
 // Wait blocks until the latest command has finished or ctx ends.
@@ -893,7 +945,18 @@ func (c *Collector) View() (Reading, string) {
 	return c.reading, ""
 }
 
-func (c *Collector) fail(gen int, reason string) {
+// Detail is what is known of the failure View reports; zero while the
+// collector has not failed.
+func (c *Collector) Detail() FailDetail {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.failed {
+		return FailDetail{}
+	}
+	return c.detail
+}
+
+func (c *Collector) fail(gen int, reason string, detail FailDetail) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.gen != gen || c.failed {
@@ -902,6 +965,7 @@ func (c *Collector) fail(gen int, reason string) {
 	c.failed = true
 	c.stuck = reason == ReasonTimeout
 	c.reason = reason
+	c.detail = detail
 	c.running = false
 	c.reading = Reading{}
 	c.havePrev = false
@@ -949,7 +1013,7 @@ func (w *frameWriter) Write(p []byte) (int, error) {
 	if err != nil {
 		// Returning the error would deadlock the SSH copy if it
 		// then failed the write that reports it. Cancel instead.
-		w.c.fail(w.gen, ReasonParse)
+		w.c.fail(w.gen, ReasonParse, FailDetail{Line: cleanText(w.dec.Bad(), maxDetail)})
 		w.cancel()
 	}
 	return len(p), nil
@@ -994,10 +1058,11 @@ func (c *Collector) launch(ctx context.Context, cancel context.CancelFunc, clien
 		return
 	}
 	if cerr := fw.dec.Close(); cerr != nil {
-		c.fail(gen, ReasonParse)
+		c.fail(gen, ReasonParse, FailDetail{})
 		return
 	}
-	c.fail(gen, execReason(err))
+	reason, detail := execReason(err)
+	c.fail(gen, reason, detail)
 }
 
 // watch gives the command up when it prints nothing for c.quiet,
@@ -1012,7 +1077,7 @@ func (c *Collector) watch(ctx context.Context, cancel context.CancelFunc, gen in
 		case <-t.C:
 			// Failed before the cancel, so launch does not take the
 			// cancel for a Stop.
-			c.fail(gen, ReasonTimeout)
+			c.fail(gen, ReasonTimeout, FailDetail{})
 			cancel()
 			return
 		case <-ctx.Done():
@@ -1023,22 +1088,34 @@ func (c *Collector) watch(ctx context.Context, cancel context.CancelFunc, gen in
 	}
 }
 
-func execReason(err error) string {
+// execReason is the reason and detail of a command that ended with err.
+// Only the server's own words go in the detail: the error text of a
+// refused exec request names the command.
+func execReason(err error) (string, FailDetail) {
 	var exit *ssh.ExitError
 	if errors.As(err, &exit) {
+		d := FailDetail{Exit: exit.ExitStatus(), HasExit: true}
 		// 127: sh's command not found; 9009: cmd.exe's.
 		if exit.ExitStatus() == 127 || exit.ExitStatus() == 9009 {
-			return ReasonShell
+			return ReasonShell, d
 		}
-		return ReasonParse
+		return ReasonParse, d
 	}
 	if err == nil {
-		return ReasonParse
+		return ReasonParse, FailDetail{}
 	}
-	return ReasonExec
+	var open *ssh.OpenChannelError
+	if errors.As(err, &open) {
+		why := open.Reason.String()
+		if msg := strings.TrimSpace(open.Message); msg != "" {
+			why += " (" + msg + ")"
+		}
+		return ReasonExec, FailDetail{Server: cleanText(why, maxDetail)}
+	}
+	return ReasonExec, FailDetail{}
 }
 
-// shortcut: frames keep at most 64 cores, 32 interfaces, 8 GPUs, 10 GPU processes and 8 login sessions so they stay under 4 KB; raise those caps for a bigger host.
+// shortcut: frames keep at most 512 cores, 32 interfaces, 8 GPUs, 10 GPU processes and 8 login sessions so they stay under maxFrame; raise those caps for a bigger host.
 const metricsScript = `
 interval=$1
 mount=$2
@@ -1076,9 +1153,10 @@ os_kernel=
 sent=0
 body=
 
+# Rows stop short of the 64 KB a frame may hold (maxFrame).
 add() {
   n=${#body}
-  if [ "$n" -ge 3500 ]; then
+  if [ "$n" -ge 60000 ]; then
     return 0
   fi
   body="$body$1
@@ -1214,7 +1292,7 @@ read_stat() {
       ;;
     cpu[0-9]*)
       cores=$((cores + 1))
-      if [ "$cores" -gt 64 ]; then
+      if [ "$cores" -gt 512 ]; then
         continue
       fi
       add "core ${2:-0} ${3:-0} ${4:-0} ${5:-0} ${6:-0} ${7:-0} ${8:-0} ${9:-0}"
@@ -1339,7 +1417,7 @@ read_cpu_bsd() {
   add "cpus $(($# / 5))"
   cores=0
   while [ "$#" -ge 5 ]; do
-    if [ "$cores" -ge 64 ]; then
+    if [ "$cores" -ge 512 ]; then
       break
     fi
     cores=$((cores + 1))

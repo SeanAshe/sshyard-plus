@@ -377,12 +377,14 @@ func (a *App) monitorPanel(c *ui.Context, m locales.Messages, tok theme.Tokens) 
 	dash := m.MetricsDash()
 	tc := a.monitorConn(cn)
 	var rd session.Reading
+	var detail session.FailDetail
 	reason := ""
 	connected := false
 	if tc != nil {
 		connected = tc.s.Status().State == session.Connected
 		if col := a.metricsCollector(tc); col != nil {
 			rd, reason = col.View()
+			detail = col.Detail()
 		}
 	}
 	if isLocal(h.ID) {
@@ -438,6 +440,9 @@ func (a *App) monitorPanel(c *ui.Context, m locales.Messages, tok theme.Tokens) 
 		}
 		ui.Column(c).Gap(8).Children(func() {
 			panelNote(c, tok, why)
+			if more := metricsDetail(m, detail); more != "" {
+				panelNote(c, tok, more)
+			}
 			if pill(c, m.MetricsRetry(), false, false, false) {
 				if col := a.metricsCollector(tc); col != nil {
 					a.retryMetrics(col)
@@ -466,8 +471,10 @@ func (a *App) monitorPanel(c *ui.Context, m locales.Messages, tok theme.Tokens) 
 
 func (a *App) cpuCard(c *ui.Context, m locales.Messages, tok theme.Tokens, fam string, rd session.Reading) {
 	note := ""
-	if len(rd.Cores) > 0 {
-		note = m.CpuCores(len(rd.Cores))
+	if n := len(rd.Cores); n > 0 && rd.CPUCount > n {
+		note = m.CpuCoresShown(strconv.Itoa(n), strconv.Itoa(rd.CPUCount))
+	} else if n > 0 {
+		note = m.CpuCores(n)
 	}
 	a.panelCard(c, tok, "cpu", icons.CPU, tok.TintAt(0), "CPU", note, func() {
 		pct := m.MetricsDash()
@@ -485,18 +492,17 @@ func (a *App) cpuCard(c *ui.Context, m locales.Messages, tok theme.Tokens, fam s
 			})
 		})
 		if len(rd.Cores) > 0 {
-			// One bar per core, filled from the bottom.
-			ui.Row(c.Key("cores")).Height(32).FillWidth().Gap(2).Children(func() {
-				for i, core := range rd.Cores {
-					p := m.MetricsDash()
-					if core.OK {
-						p = fmtPct(core.Pct)
-					}
-					tip := m.MetricsCore(strconv.Itoa(i), p)
-					ui.Column(c).Grow(1).Basis(0).MinWidth(2).FillHeight().Radius(2).Background(tok.Fill).Clip().Justify(ui.End).
-						Label(tip).Tooltip(tip).Children(func() {
-						if core.OK && core.Pct > 0 {
-							ui.Box(c).FillWidth().HeightPercent(float32(min(core.Pct, 100))).Background(barColor(tok, core.Pct))
+			// One bar per core, filled from the bottom; past 32 cores
+			// they split into up to eight lower rows so each bar keeps
+			// some width.
+			lines := min(8, (len(rd.Cores)+31)/32)
+			per := (len(rd.Cores) + lines - 1) / lines
+			h := max(12, 32-8*float32(lines-1))
+			ui.Column(c.Key("cores")).FillWidth().Gap(4).Children(func() {
+				for l := 0; l < lines; l++ {
+					ui.Row(c).Height(h).FillWidth().Gap(2).Children(func() {
+						for i := l * per; i < min((l+1)*per, len(rd.Cores)); i++ {
+							coreBar(c, m, tok, i, rd.Cores[i])
 						}
 					})
 				}
@@ -510,6 +516,21 @@ func (a *App) cpuCard(c *ui.Context, m locales.Messages, tok theme.Tokens, fam s
 			ui.Text(c, m.LoadAverage()).FontSize(theme.Caption).TextColor(tok.TextMuted).Grow(1).Shrink(1).SingleLine()
 			ui.Text(c, load).Font(fam).FontSize(theme.Footnote).SingleLine()
 		})
+	})
+}
+
+// coreBar is core i's bar in the CPU card, filled from the bottom.
+func coreBar(c *ui.Context, m locales.Messages, tok theme.Tokens, i int, core session.Core) {
+	p := m.MetricsDash()
+	if core.OK {
+		p = fmtPct(core.Pct)
+	}
+	tip := m.MetricsCore(strconv.Itoa(i), p)
+	ui.Column(c).Grow(1).Basis(0).MinWidth(2).FillHeight().Radius(2).Background(tok.Fill).Clip().Justify(ui.End).
+		Label(tip).Tooltip(tip).Children(func() {
+		if core.OK && core.Pct > 0 {
+			ui.Box(c).FillWidth().HeightPercent(float32(min(core.Pct, 100))).Background(barColor(tok, core.Pct))
+		}
 	})
 }
 
