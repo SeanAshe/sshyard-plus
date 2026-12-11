@@ -3983,6 +3983,16 @@ func (msgs Messages) QuickInvalid() string {
 	return Catalog.Format(msgs.locale, "quickInvalid", nil)
 }
 
+// QuickLaunchInvalid says "Invalid SSH launch arguments. Check the host, port, and options."
+// in the language the app shows.
+func QuickLaunchInvalid() string { return In(i18n.Locale()).QuickLaunchInvalid() }
+
+// QuickLaunchInvalid says "Invalid SSH launch arguments. Check the host, port, and options."
+// in the language of msgs.
+func (msgs Messages) QuickLaunchInvalid() string {
+	return Catalog.Format(msgs.locale, "quickLaunchInvalid", nil)
+}
+
 // QuickOption says "{option} is not supported here."
 // in the language the app shows.
 func QuickOption(option string) string { return In(i18n.Locale()).QuickOption(option) }
@@ -5657,6 +5667,18 @@ func (msgs Messages) EditorWindowTitle(name string, place string) string {
 	return Catalog.Format(msgs.locale, "editorWindowTitle", map[string]any{"name": name, "place": place})
 }
 
+// EditorContainerPlace says "{host} · Container {name}"
+// in the language the app shows.
+func EditorContainerPlace(host string, name string) string {
+	return In(i18n.Locale()).EditorContainerPlace(host, name)
+}
+
+// EditorContainerPlace says "{host} · Container {name}"
+// in the language of msgs.
+func (msgs Messages) EditorContainerPlace(host string, name string) string {
+	return Catalog.Format(msgs.locale, "editorContainerPlace", map[string]any{"host": host, "name": name})
+}
+
 // EditorFolders says "Folders"
 // in the language the app shows.
 func EditorFolders() string { return In(i18n.Locale()).EditorFolders() }
@@ -5905,6 +5927,36 @@ func CopySkipped(count string) string { return In(i18n.Locale()).CopySkipped(cou
 // in the language of msgs.
 func (msgs Messages) CopySkipped(count string) string {
 	return Catalog.Format(msgs.locale, "copySkipped", map[string]any{"count": count})
+}
+
+// UploadSkipped says "Ignored during the upload: {count} files or folders"
+// in the language the app shows.
+func UploadSkipped(count string) string { return In(i18n.Locale()).UploadSkipped(count) }
+
+// UploadSkipped says "Ignored during the upload: {count} files or folders"
+// in the language of msgs.
+func (msgs Messages) UploadSkipped(count string) string {
+	return Catalog.Format(msgs.locale, "uploadSkipped", map[string]any{"count": count})
+}
+
+// ShowUploadSkipped says "Show ignored items"
+// in the language the app shows.
+func ShowUploadSkipped() string { return In(i18n.Locale()).ShowUploadSkipped() }
+
+// ShowUploadSkipped says "Show ignored items"
+// in the language of msgs.
+func (msgs Messages) ShowUploadSkipped() string {
+	return Catalog.Format(msgs.locale, "showUploadSkipped", nil)
+}
+
+// HideUploadSkipped says "Hide ignored items"
+// in the language the app shows.
+func HideUploadSkipped() string { return In(i18n.Locale()).HideUploadSkipped() }
+
+// HideUploadSkipped says "Hide ignored items"
+// in the language of msgs.
+func (msgs Messages) HideUploadSkipped() string {
+	return Catalog.Format(msgs.locale, "hideUploadSkipped", nil)
 }
 
 // TransferFromHost says "From {host}: {path}"
@@ -10353,6 +10405,96 @@ func DockerShell() string { return In(i18n.Locale()).DockerShell() }
 // in the language of msgs.
 func (msgs Messages) DockerShell() string {
 	return Catalog.Format(msgs.locale, "dockerShell", nil)
+}
+
+// DockerFilesNoShell says "This container has no sh shell. Its files cannot be opened here."
+// in the language the app shows.
+func DockerFilesNoShell() string { return In(i18n.Locale()).DockerFilesNoShell() }
+
+// DockerFilesNoShell says "This container has no sh shell. Its files cannot be opened here."
+// in the language of msgs.
+func (msgs Messages) DockerFilesNoShell() string {
+	return Catalog.Format(msgs.locale, "dockerFilesNoShell", nil)
+}
+
+// DockerFiles says "Browse Files in Container"
+// in the language the app shows.
+func DockerFiles() string { return In(i18n.Locale()).DockerFiles() }
+
+// DockerFiles says "Browse Files in Container"
+// in the language of msgs.
+func (msgs Messages) DockerFiles() string {
+	return Catalog.Format(msgs.locale, "dockerFiles", nil)
+}
+
+// DockerFilesIn says "Files in container “{name}”"
+// in the language the app shows.
+func DockerFilesIn(name string) string { return In(i18n.Locale()).DockerFilesIn(name) }
+
+// DockerFilesIn says "Files in container “{name}”"
+// in the language of msgs.
+func (msgs Messages) DockerFilesIn(name string) string {
+	return Catalog.Format(msgs.locale, "dockerFilesIn", map[string]any{"name": name})
+}
+
+// DockerFilesStopped says "The container is not running. Start it, then refresh."
+// in the language the app shows.
+func DockerFilesStopped() string { return In(i18n.Locale()).DockerFilesStopped() }
+
+// DockerFilesStopped says "The container is not running. Start it, then refresh."
+// in the language of msgs.
+func (msgs Messages) DockerFilesStopped() string {
+	return Catalog.Format(msgs.locale, "dockerFilesStopped", nil)
+}
+
+// DockerFilesUnavailable says "The Docker daemon on this server cannot be reached, so the container's files cannot be opened."
+// in the language the app shows.
+func DockerFilesUnavailable() string { return In(i18n.Locale()).DockerFilesUnavailable() }
+
+// DockerFilesUnavailable says "The Docker daemon on this server cannot be reached, so the container's files cannot be opened."
+// in the language of msgs.
+func (msgs Messages) DockerFilesUnavailable() string {
+	return Catalog.Format(msgs.locale, "dockerFilesUnavailable", nil)
+}
+
+// DockerFilesShellEncoding says "The container shell could not decode file commands safely."
+// in the language the app shows.
+func DockerFilesShellEncoding() string { return In(i18n.Locale()).DockerFilesShellEncoding() }
+
+// DockerFilesShellEncoding says "The container shell could not decode file commands safely."
+// in the language of msgs.
+func (msgs Messages) DockerFilesShellEncoding() string {
+	return Catalog.Format(msgs.locale, "dockerFilesShellEncoding", nil)
+}
+
+// DockerArchiveCanceling says "Stopping the archive operation…"
+// in the language the app shows.
+func DockerArchiveCanceling() string { return In(i18n.Locale()).DockerArchiveCanceling() }
+
+// DockerArchiveCanceling says "Stopping the archive operation…"
+// in the language of msgs.
+func (msgs Messages) DockerArchiveCanceling() string {
+	return Catalog.Format(msgs.locale, "dockerArchiveCanceling", nil)
+}
+
+// DockerArchiveNeedsSetsid says "The container needs setsid to run archive operations."
+// in the language the app shows.
+func DockerArchiveNeedsSetsid() string { return In(i18n.Locale()).DockerArchiveNeedsSetsid() }
+
+// DockerArchiveNeedsSetsid says "The container needs setsid to run archive operations."
+// in the language of msgs.
+func (msgs Messages) DockerArchiveNeedsSetsid() string {
+	return Catalog.Format(msgs.locale, "dockerArchiveNeedsSetsid", nil)
+}
+
+// DockerArchiveUnconfirmed says "The archive process may still be running. Its output was left in place."
+// in the language the app shows.
+func DockerArchiveUnconfirmed() string { return In(i18n.Locale()).DockerArchiveUnconfirmed() }
+
+// DockerArchiveUnconfirmed says "The archive process may still be running. Its output was left in place."
+// in the language of msgs.
+func (msgs Messages) DockerArchiveUnconfirmed() string {
+	return Catalog.Format(msgs.locale, "dockerArchiveUnconfirmed", nil)
 }
 
 // DockerRemove says "Remove Container"
@@ -20899,6 +21041,16 @@ func (msgs Messages) FieldBaud() string {
 	return Catalog.Format(msgs.locale, "fieldBaud", nil)
 }
 
+// BaudInvalid says "The baud rate must be a whole number from 1 to {max}."
+// in the language the app shows.
+func BaudInvalid(max string) string { return In(i18n.Locale()).BaudInvalid(max) }
+
+// BaudInvalid says "The baud rate must be a whole number from 1 to {max}."
+// in the language of msgs.
+func (msgs Messages) BaudInvalid(max string) string {
+	return Catalog.Format(msgs.locale, "baudInvalid", map[string]any{"max": max})
+}
+
 // FieldDataBits says "Data bits"
 // in the language the app shows.
 func FieldDataBits() string { return In(i18n.Locale()).FieldDataBits() }
@@ -22785,11 +22937,11 @@ func (msgs Messages) TermXferZmodem() string {
 	return Catalog.Format(msgs.locale, "termXferZmodem", nil)
 }
 
-// TermXferZmodemNote says "Lets a terminal take ZMODEM transfers its shell starts (confirmed first) and send dropped files with rz."
+// TermXferZmodemNote says "Lets a terminal take ZMODEM transfers its shell starts (uploads choose files; downloads ask or save to the default fo…"
 // in the language the app shows.
 func TermXferZmodemNote() string { return In(i18n.Locale()).TermXferZmodemNote() }
 
-// TermXferZmodemNote says "Lets a terminal take ZMODEM transfers its shell starts (confirmed first) and send dropped files with rz."
+// TermXferZmodemNote says "Lets a terminal take ZMODEM transfers its shell starts (uploads choose files; downloads ask or save to the default fo…"
 // in the language of msgs.
 func (msgs Messages) TermXferZmodemNote() string {
 	return Catalog.Format(msgs.locale, "termXferZmodemNote", nil)
@@ -22805,11 +22957,11 @@ func (msgs Messages) TermXferTrzsz() string {
 	return Catalog.Format(msgs.locale, "termXferTrzsz", nil)
 }
 
-// TermXferTrzszNote says "Lets a terminal take trzsz transfers its shell starts (confirmed first) and send dropped files or folders with trz."
+// TermXferTrzszNote says "Lets a terminal take trzsz transfers its shell starts (uploads choose files; downloads ask or save to the default fol…"
 // in the language the app shows.
 func TermXferTrzszNote() string { return In(i18n.Locale()).TermXferTrzszNote() }
 
-// TermXferTrzszNote says "Lets a terminal take trzsz transfers its shell starts (confirmed first) and send dropped files or folders with trz."
+// TermXferTrzszNote says "Lets a terminal take trzsz transfers its shell starts (uploads choose files; downloads ask or save to the default fol…"
 // in the language of msgs.
 func (msgs Messages) TermXferTrzszNote() string {
 	return Catalog.Format(msgs.locale, "termXferTrzszNote", nil)
@@ -22965,14 +23117,24 @@ func (msgs Messages) TermXferDownloadFolder() string {
 	return Catalog.Format(msgs.locale, "termXferDownloadFolder", nil)
 }
 
-// TermXferDownloadFolderNote says "Default folder for files received with sz or tsz. Follows Files › Default download folder when unset."
+// TermXferDownloadFolderNote says "Default folder for files received with sz or tsz. Follows Files › Default download folder when unset. Use default s…"
 // in the language the app shows.
 func TermXferDownloadFolderNote() string { return In(i18n.Locale()).TermXferDownloadFolderNote() }
 
-// TermXferDownloadFolderNote says "Default folder for files received with sz or tsz. Follows Files › Default download folder when unset."
+// TermXferDownloadFolderNote says "Default folder for files received with sz or tsz. Follows Files › Default download folder when unset. Use default s…"
 // in the language of msgs.
 func (msgs Messages) TermXferDownloadFolderNote() string {
 	return Catalog.Format(msgs.locale, "termXferDownloadFolderNote", nil)
+}
+
+// TermXferDownloadUseDefault says "Use default"
+// in the language the app shows.
+func TermXferDownloadUseDefault() string { return In(i18n.Locale()).TermXferDownloadUseDefault() }
+
+// TermXferDownloadUseDefault says "Use default"
+// in the language of msgs.
+func (msgs Messages) TermXferDownloadUseDefault() string {
+	return Catalog.Format(msgs.locale, "termXferDownloadUseDefault", nil)
 }
 
 // TermXferChangeDownloadFolder says "Change Terminal Download Folder"
@@ -23005,11 +23167,11 @@ func (msgs Messages) TermXferHost() string {
 	return Catalog.Format(msgs.locale, "termXferHost", nil)
 }
 
-// TermXferHostHint says "Files the server sends with sz or tsz are saved on this computer once you agree; rz and trz receive the files you cho…"
+// TermXferHostHint says "Files the server sends with sz or tsz are saved on this computer, after asking or straight to the default folder as s…"
 // in the language the app shows.
 func TermXferHostHint() string { return In(i18n.Locale()).TermXferHostHint() }
 
-// TermXferHostHint says "Files the server sends with sz or tsz are saved on this computer once you agree; rz and trz receive the files you cho…"
+// TermXferHostHint says "Files the server sends with sz or tsz are saved on this computer, after asking or straight to the default folder as s…"
 // in the language of msgs.
 func (msgs Messages) TermXferHostHint() string {
 	return Catalog.Format(msgs.locale, "termXferHostHint", nil)
@@ -23099,11 +23261,11 @@ func (msgs Messages) TermXferChooseFiles() string {
 	return Catalog.Format(msgs.locale, "termXferChooseFiles", nil)
 }
 
-// TermXferSaveDownloads says "Save to Download Folder"
+// TermXferSaveDownloads says "Save to Default Folder"
 // in the language the app shows.
 func TermXferSaveDownloads() string { return In(i18n.Locale()).TermXferSaveDownloads() }
 
-// TermXferSaveDownloads says "Save to Download Folder"
+// TermXferSaveDownloads says "Save to Default Folder"
 // in the language of msgs.
 func (msgs Messages) TermXferSaveDownloads() string {
 	return Catalog.Format(msgs.locale, "termXferSaveDownloads", nil)
@@ -24437,6 +24599,46 @@ func UploadFileModeInvalid() string { return In(i18n.Locale()).UploadFileModeInv
 // in the language of msgs.
 func (msgs Messages) UploadFileModeInvalid() string {
 	return Catalog.Format(msgs.locale, "uploadFileModeInvalid", nil)
+}
+
+// IgnoreSystemFiles says "Ignore system files"
+// in the language the app shows.
+func IgnoreSystemFiles() string { return In(i18n.Locale()).IgnoreSystemFiles() }
+
+// IgnoreSystemFiles says "Ignore system files"
+// in the language of msgs.
+func (msgs Messages) IgnoreSystemFiles() string {
+	return Catalog.Format(msgs.locale, "ignoreSystemFiles", nil)
+}
+
+// IgnoreSystemFilesNote says "Leave out files such as .DS_Store, ._*, Thumbs.db and desktop.ini when uploading folders."
+// in the language the app shows.
+func IgnoreSystemFilesNote() string { return In(i18n.Locale()).IgnoreSystemFilesNote() }
+
+// IgnoreSystemFilesNote says "Leave out files such as .DS_Store, ._*, Thumbs.db and desktop.ini when uploading folders."
+// in the language of msgs.
+func (msgs Messages) IgnoreSystemFilesNote() string {
+	return Catalog.Format(msgs.locale, "ignoreSystemFilesNote", nil)
+}
+
+// UploadGitignore says "Follow .gitignore when uploading folders"
+// in the language the app shows.
+func UploadGitignore() string { return In(i18n.Locale()).UploadGitignore() }
+
+// UploadGitignore says "Follow .gitignore when uploading folders"
+// in the language of msgs.
+func (msgs Messages) UploadGitignore() string {
+	return Catalog.Format(msgs.locale, "uploadGitignore", nil)
+}
+
+// UploadGitignoreNote says "Skip files matched by the .gitignore rules inside the folder, and skip .git folders."
+// in the language the app shows.
+func UploadGitignoreNote() string { return In(i18n.Locale()).UploadGitignoreNote() }
+
+// UploadGitignoreNote says "Skip files matched by the .gitignore rules inside the folder, and skip .git folders."
+// in the language of msgs.
+func (msgs Messages) UploadGitignoreNote() string {
+	return Catalog.Format(msgs.locale, "uploadGitignoreNote", nil)
 }
 
 // UnsafeUploadDir says "World-writable upload folders"

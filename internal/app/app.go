@@ -103,10 +103,11 @@ type Platform struct {
 	// SetTheme and SetLocale apply the user's choice to the window.
 	SetTheme  func(theme.Mode)
 	SetLocale func(tag string)
-	// PickFile shows the system's open dialog; it may block.
-	PickFile func(title string) (string, error)
+	// PickFile shows the system's open dialog; it may block. Optional
+	// extensions limit selectable file types; none accepts all files.
+	PickFile func(title string, extensions ...string) (string, error)
 	// PickFiles is PickFile choosing several files.
-	PickFiles func(title string) ([]string, error)
+	PickFiles func(title string, extensions ...string) ([]string, error)
 	// SaveFile shows the system's save dialog, at path to begin with; it
 	// may block. "" with no error is a cancel.
 	SaveFile func(title, path string) (string, error)
@@ -252,12 +253,13 @@ type conn struct {
 	// (see shellStart); tmuxConn is the connect it was last seen at,
 	// tmuxUp when, and tmuxAt when the tmux session the terminal is in
 	// was last read (tmuxReading while it is); see watchTmux
-	start       *shellStart
-	container   bool // a container's shell, whose files are not the host's: none listed
-	tmuxConn    int
-	tmuxUp      time.Time
-	tmuxAt      time.Time
-	tmuxReading bool
+	start        *shellStart
+	container    bool          // a terminal running a container shell
+	dockerTarget *dockerTarget // runtime-only filesystem binding
+	tmuxConn     int
+	tmuxUp       time.Time
+	tmuxAt       time.Time
+	tmuxReading  bool
 	// temp is the ID of the temporary host the pane was opened on, kept
 	// after it is saved as a host, so that what was typed for it goes
 	// when its last pane closes
@@ -574,6 +576,7 @@ type App struct {
 	// temps are the temporary hosts of quick connect, by ID, kept while a
 	// pane uses them and never saved; nextTemp numbers them
 	temps            map[string]assets.Host
+	quickIdentities  map[string]string // CLI identity paths, guarded by mu
 	nextTemp         int
 	quick            *quickForm
 	quicking         bool
@@ -701,8 +704,8 @@ type App struct {
 	localName string
 	// Launch requests wait for startup and the app lock. The UI thread
 	// owns this state.
-	launchDirs  []string
-	launchReady bool
+	launchActions []func()
+	launchReady   bool
 	// logs is the session logs pane's.
 	logs logsState
 	// toolNames are what the tool panes are called, in the language of
@@ -1057,10 +1060,10 @@ func (a *App) startIndependent() {
 	a.startRenewalReminders()
 	a.post(func() {
 		a.launchReady = true
-		if len(a.launchDirs) == 0 && a.settings.OpenLocalOnStart && len(a.ws.Tabs) == 0 {
+		if len(a.launchActions) == 0 && a.settings.OpenLocalOnStart && len(a.ws.Tabs) == 0 {
 			a.OpenLocalTerminal()
 		}
-		a.openLaunchDirs()
+		a.openLaunches()
 	})
 }
 
@@ -1249,8 +1252,12 @@ func (a *App) openIn(hostID string, kind layout.Kind, at openAt, from *conn, dir
 			return 0, a.openSystemDesktop(h)
 		}
 	}
+	var target *dockerTarget
+	if kind == layout.Files && from != nil && from.host.ID == hostID {
+		target = from.dockerTarget
+	}
 	if ex := a.singleAt(kind, at); ex != nil {
-		return a.reuse(ex, hostID, 0)
+		return a.reuseTarget(ex, paneTarget{hostID: hostID, docker: target}, 0)
 	}
 	c, err := a.makeConnIn(hostID, kind, 0, dir)
 	var inUse *serialInUseError
@@ -1262,6 +1269,7 @@ func (a *App) openIn(hostID string, kind layout.Kind, at openAt, from *conn, dir
 	if err != nil {
 		return 0, err
 	}
+	c.dockerTarget = target
 	a.place(c, at)
 	return c.id, nil
 }
@@ -1452,7 +1460,9 @@ func (a *App) connectionNeedsSecrets(h assets.Host) bool {
 	for _, hop := range path {
 		switch hop.Auth {
 		case assets.AuthKey:
-			return true
+			if !isTemp(hop.ID) {
+				return true
+			}
 		case assets.AuthCredential:
 			cr, ok := a.store.Credential(hop.CredentialID)
 			if !ok || cr.Kind != assets.CredPassword || a.typed[keychain.Cred(cr.ID, keychain.Password)] == "" {
@@ -1614,6 +1624,9 @@ func (a *App) credentials(c *conn, h assets.Host) (session.Credentials, error) {
 	var out session.Credentials
 	switch h.Auth {
 	case assets.AuthPassword, assets.AuthKey:
+		if h.Auth == assets.AuthKey && isTemp(h.ID) {
+			return a.quickIdentityCredentials(h.ID, typed)
+		}
 		return a.hostCredentials(h, typed)
 	case assets.AuthAgent:
 		out.Agent = true
@@ -1715,7 +1728,9 @@ func (a *App) localKeyCredentials(out *session.Credentials, h assets.Host, typed
 	}
 	out.LocalKeys = f.Keys
 	out.OnKey = func(id string) {
-		a.lk.SetLast(h.ID, id)
+		if !isTemp(h.ID) {
+			a.lk.SetLast(h.ID, id)
+		}
 		a.rememberOnLogin(id)
 	}
 }

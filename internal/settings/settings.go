@@ -17,6 +17,7 @@ import (
 	"github.com/Licoy/sshyard/internal/keymap"
 	"github.com/Licoy/sshyard/internal/session"
 	"github.com/Licoy/sshyard/internal/theme"
+	"github.com/Licoy/sshyard/internal/uploadfilter"
 )
 
 // Settings are the user's preferences.
@@ -187,6 +188,10 @@ type Settings struct {
 	HideHiddenFiles bool `json:"hideHiddenFiles,omitempty"`
 	// UploadFileMode sets octal permissions for ordinary uploads when nonempty.
 	UploadFileMode string `json:"uploadFileMode,omitempty"`
+	// UploadSystemFiles includes system files when uploading folders.
+	UploadSystemFiles bool `json:"uploadSystemFiles,omitempty"`
+	// UseGitignore applies local .gitignore rules when uploading folders.
+	UseGitignore bool `json:"useGitignore,omitempty"`
 	// UnsafeUploadDir controls uploads and server-to-server copies into
 	// world-writable non-sticky remote folders (such as 0777): ask (the
 	// default), allow or deny.
@@ -411,6 +416,14 @@ const (
 	DefaultRzArgs  = "-E"
 )
 
+// What a terminal download (sz, tsz) does: TermDownloadAsk asks where to
+// save each time, TermDownloadDefault saves in the terminal download
+// folder without asking.
+const (
+	TermDownloadAsk     = "ask"
+	TermDownloadDefault = "default"
+)
+
 // TerminalTransfer configures terminal-initiated file transfers (ZMODEM and
 // trzsz).
 type TerminalTransfer struct {
@@ -428,6 +441,8 @@ type TerminalTransfer struct {
 	// DownloadDir is this device's download folder for sz and tsz; empty
 	// follows Settings.DownloadDir.
 	DownloadDir string `json:"downloadDir,omitempty"`
+	// DownloadAsk is TermDownloadAsk (the default) or TermDownloadDefault.
+	DownloadAsk string `json:"downloadAsk,omitempty"`
 }
 
 func boolPtr(v bool) *bool { return &v }
@@ -635,6 +650,9 @@ func (s *Settings) normalizeTerminalTransfer() {
 	}
 	if s.TerminalTransfer.DownloadDir = strings.TrimSpace(s.TerminalTransfer.DownloadDir); !filepath.IsAbs(s.TerminalTransfer.DownloadDir) {
 		s.TerminalTransfer.DownloadDir = ""
+	}
+	if s.TerminalTransfer.DownloadAsk != TermDownloadDefault {
+		s.TerminalTransfer.DownloadAsk = TermDownloadAsk
 	}
 }
 
@@ -1145,9 +1163,14 @@ const (
 	CursorUnderline = "underline"
 )
 
+// UploadFilterOptions applies to file-pane and terminal folder uploads.
+func (s Settings) UploadFilterOptions() uploadfilter.Options {
+	return uploadfilter.Options{IgnoreSystemFiles: !s.UploadSystemFiles, UseGitignore: s.UseGitignore}
+}
+
 // Default returns the defaults.
 func Default() Settings {
-	return Settings{Background: DefaultBackground(), Theme: theme.Auto, CloseBehavior: CloseToTray, TrayIcon: TrayIconColor, TrayClick: TrayClickPanel, TrayMaterial: MaterialTranslucent, TrayHeight: DefaultTrayHeight, CheckUpdates: true, UpdateIntervalHours: 1, TerminalFontSize: 13, TerminalLineHeight: 100, TerminalCharWidth: 100, TerminalCursorStyle: CursorBlock, TerminalCursorBlink: true, TerminalStripe: true, TerminalScrollOnKey: true, CommandDoneNotify: true, CommandDoneMinSeconds: CommandDoneMinDefault, TerminalCompletion: CompletionInline, KeepAliveSeconds: 30, AntiIdleSeconds: AntiIdleDefault, AutoReconnect: true, ReturnToFolder: true, SidebarWidth: 240, ChromeMaterial: MaterialTranslucent, ContentMaterial: MaterialOpaque, MonospacedOnly: true, TransferConcurrency: 3, KeepAwake: true, OpenConfirmMB: 10, FilesSplit: 50, FilesEdge: FilesRight, TerminalRightClick: RightClickMenu, EditorTreeWidth: 240, TerminalTransfers: true, TerminalTransfer: TerminalTransfer{DropProtocol: TermDropAsk, RzArgs: DefaultRzArgs}, OSC52Write: OSC52Ask, OSC52MaxBytes: OSC52MaxDefault, OSC52Notify: true, MetricsEnabled: true, MetricsInterval: 2,
+	return Settings{Background: DefaultBackground(), Theme: theme.Auto, CloseBehavior: CloseToTray, TrayIcon: TrayIconColor, TrayClick: TrayClickPanel, TrayMaterial: MaterialTranslucent, TrayHeight: DefaultTrayHeight, CheckUpdates: true, UpdateIntervalHours: 1, TerminalFontSize: 13, TerminalLineHeight: 100, TerminalCharWidth: 100, TerminalCursorStyle: CursorBlock, TerminalCursorBlink: true, TerminalStripe: true, TerminalScrollOnKey: true, CommandDoneNotify: true, CommandDoneMinSeconds: CommandDoneMinDefault, TerminalCompletion: CompletionInline, KeepAliveSeconds: 30, AntiIdleSeconds: AntiIdleDefault, AutoReconnect: true, ReturnToFolder: true, SidebarWidth: 240, ChromeMaterial: MaterialTranslucent, ContentMaterial: MaterialOpaque, MonospacedOnly: true, TransferConcurrency: 3, KeepAwake: true, OpenConfirmMB: 10, FilesSplit: 50, FilesEdge: FilesRight, TerminalRightClick: RightClickMenu, EditorTreeWidth: 240, TerminalTransfers: true, TerminalTransfer: TerminalTransfer{DropProtocol: TermDropAsk, RzArgs: DefaultRzArgs, DownloadAsk: TermDownloadAsk}, OSC52Write: OSC52Ask, OSC52MaxBytes: OSC52MaxDefault, OSC52Notify: true, MetricsEnabled: true, MetricsInterval: 2,
 		FileEditor: FileEditorBuiltin, ExternalUpload: ExternalUploadAuto, ExternalNotify: true, UnsafeUploadDir: UnsafeUploadAsk,
 		AIDefaultAgent: "builtin", AIDefaultMode: "ask", AIReviewStrictness: AIReviewStandard, AIContextLines: 200, AIAuditRetentionDays: 90, AIRequestTimeout: DefaultAIRequestTimeout, AIRedact: true, MCPPort: MCPPortDefault, LocalKeys: true, Highlight: Highlight{On: true}, RenewalNotify: true}
 }

@@ -20,9 +20,11 @@ import (
 	"github.com/Licoy/sshyard/internal/sftpsvc"
 	"github.com/Licoy/sshyard/internal/theme"
 	"github.com/Licoy/sshyard/internal/trzsz"
+	"github.com/Licoy/sshyard/internal/uploadfilter"
 	"github.com/Licoy/sshyard/internal/xfer"
 	"github.com/Licoy/sshyard/internal/zmodem"
 	"github.com/Licoy/sshyard/locales"
+	"github.com/egoist/mygo/i18n"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -203,8 +205,9 @@ func (r *xferRun) shown(now time.Time) xferShown {
 // xferReply is the user's answer: where received files go, or what is
 // sent; neither is a refusal.
 type xferReply struct {
-	dir   string
-	paths []string
+	dir    string
+	paths  []string
+	filter uploadfilter.Options
 	// m is the user's language, for what the server is told to print.
 	m locales.Messages
 }
@@ -355,7 +358,7 @@ func (a *App) runTrzsz(outer context.Context, c xfer.Conn, id int, x *xferPane, 
 	m := r.m
 	opts := trzsz.Options{Dir: r.dir, Saved: func(n int, dir string) string { return m.TermXferSavedRemote(strconv.Itoa(n), dir) }}
 	if mode != xferDownload {
-		src, err := newLocalSource(r.paths, mode == xferUploadDir)
+		src, err := newFilteredLocalSource(r.paths, mode == xferUploadDir, r.filter)
 		if err != nil {
 			rest, _ := trzsz.Refuse(outer, c, o)
 			a.xferEnded(id, mode, protoTrzsz, ctx, err, 0, "")
@@ -381,14 +384,26 @@ func (a *App) runTrzsz(outer context.Context, c xfer.Conn, id int, x *xferPane, 
 // files dropped for it, when there are; none when the question goes
 // unanswered, another is open, or the transfer is stopped.
 func (a *App) askXfer(ctx context.Context, x *xferPane, id int, proto string, mode xferMode) xferReply {
+	var dropped []string
 	if mode != xferDownload {
-		if files := x.takeDropped(proto, time.Now()); files != nil {
-			return xferReply{paths: files}
+		dropped = x.takeDropped(proto, time.Now())
+		if dropped != nil && mode == xferUpload {
+			return xferReply{paths: dropped}
 		}
 	}
 	ask := &xferAsk{pane: id, proto: proto, mode: mode, reply: make(chan xferReply, 1), picking: make(chan struct{})}
 	a.post(func() {
+		if dropped != nil {
+			ask.reply <- xferReply{paths: dropped, filter: a.settings.UploadFilterOptions()}
+			return
+		}
 		cn := a.conns[id]
+		if cn != nil && mode == xferDownload {
+			if dir := xferAutoDir(a.settings, a.termXferDownloadsDir()); dir != "" {
+				ask.reply <- xferReply{dir: dir, m: locales.In(i18n.Locale())}
+				return
+			}
+		}
 		if cn == nil || a.xfer.ask != nil {
 			ask.reply <- xferReply{}
 			return
@@ -418,6 +433,35 @@ func (a *App) askXfer(ctx context.Context, x *xferPane, id int, proto string, mo
 		return xferReply{}
 	}
 	return r
+}
+
+// xferAutoDir is the folder a download is saved in without asking: dir,
+// the terminal download folder, when the setting says so and the folder
+// chosen for it (the terminal's own, else the shared one) is still there
+// and takes files. "" asks, as does any doubt.
+func xferAutoDir(s settings.Settings, dir string) string {
+	if s.TerminalTransfer.DownloadAsk != settings.TermDownloadDefault {
+		return ""
+	}
+	chosen := s.TerminalTransfer.DownloadDir
+	if chosen == "" {
+		chosen = s.DownloadDir
+	}
+	if filepath.IsAbs(chosen) && chosen != dir {
+		// The folder chosen is gone: another is not taken in its place.
+		return ""
+	}
+	if !isDownloadDir(dir) {
+		return ""
+	}
+	f, err := os.CreateTemp(dir, ".sshyard-*")
+	if err != nil {
+		return ""
+	}
+	name := f.Name()
+	f.Close()
+	os.Remove(name)
+	return dir
 }
 
 // answerXfer answers the question open.
@@ -461,9 +505,10 @@ func (a *App) pickXfer(ask *xferAsk, m locales.Messages, folder bool) {
 		a.xfer.ask = nil
 	}
 	close(ask.picking)
+	filter := a.settings.UploadFilterOptions()
 	go func() {
 		got, err := pick()
-		r := xferReply{m: m}
+		r := xferReply{m: m, filter: filter}
 		switch {
 		case err != nil || len(got) == 0:
 			r = xferReply{}
@@ -931,6 +976,10 @@ type localSource struct {
 // it, below its name. Links and what is neither file nor folder inside a
 // folder are left out.
 func newLocalSource(paths []string, dirs bool) (*localSource, error) {
+	return newFilteredLocalSource(paths, dirs, (settings.Settings{}).UploadFilterOptions())
+}
+
+func newFilteredLocalSource(paths []string, dirs bool, opts uploadfilter.Options) (*localSource, error) {
 	s := &localSource{}
 	add := func(name, p string, fi fs.FileInfo) {
 		f := xfer.File{Name: name, Size: fi.Size(), ModTime: fi.ModTime(), Mode: fi.Mode().Perm(), Dir: fi.IsDir()}
@@ -953,6 +1002,7 @@ func newLocalSource(paths []string, dirs bool) (*localSource, error) {
 		if !dirs {
 			return nil, fmt.Errorf("%s: %w", base, errXferFolder)
 		}
+		filter := uploadfilter.New(p, opts)
 		err = filepath.WalkDir(p, func(q string, d fs.DirEntry, err error) error {
 			if err != nil {
 				return err
@@ -960,17 +1010,28 @@ func newLocalSource(paths []string, dirs bool) (*localSource, error) {
 			if !d.IsDir() && !d.Type().IsRegular() {
 				return nil
 			}
-			fi, err := d.Info()
+			rel, err := filepath.Rel(p, q)
 			if err != nil {
 				return err
 			}
-			rel, err := filepath.Rel(p, q)
+			rel = filepath.ToSlash(rel)
+			skip, err := filter.Skip(rel, d.IsDir())
+			if err != nil {
+				return err
+			}
+			if skip {
+				if d.IsDir() {
+					return fs.SkipDir
+				}
+				return nil
+			}
+			fi, err := d.Info()
 			if err != nil {
 				return err
 			}
 			name := base
 			if rel != "." {
-				name = base + "/" + filepath.ToSlash(rel)
+				name = base + "/" + rel
 			}
 			add(name, q, fi)
 			return nil

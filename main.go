@@ -54,15 +54,23 @@ func platform() app.Platform {
 		CopySecret: func(text string) error {
 			return mygo.Clipboard.Write(transfer.TextData(text), mygo.ClipboardOptions{Concealed: true})
 		},
-		PickFile: func(title string) (string, error) {
-			paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Title: title, ShowHiddenFiles: true})
+		PickFile: func(title string, extensions ...string) (string, error) {
+			var filters []mygo.FileFilter
+			if len(extensions) > 0 {
+				filters = []mygo.FileFilter{{Name: title, Extensions: extensions}}
+			}
+			paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Title: title, Filters: filters, ShowHiddenFiles: true})
 			if err != nil || len(paths) == 0 {
 				return "", err
 			}
 			return paths[0], nil
 		},
-		PickFiles: func(title string) ([]string, error) {
-			return mygo.Dialog.Open(mygo.OpenDialogOptions{Title: title, Multiple: true, ShowHiddenFiles: true})
+		PickFiles: func(title string, extensions ...string) ([]string, error) {
+			var filters []mygo.FileFilter
+			if len(extensions) > 0 {
+				filters = []mygo.FileFilter{{Name: title, Extensions: extensions}}
+			}
+			return mygo.Dialog.Open(mygo.OpenDialogOptions{Title: title, Filters: filters, Multiple: true, ShowHiddenFiles: true})
 		},
 		SaveFile: func(title, path string) (string, error) {
 			return mygo.Dialog.Save(mygo.SaveDialogOptions{Title: title, DefaultPath: path, CreateDirectories: true})
@@ -208,6 +216,23 @@ func appMenu() *mygo.Menu {
 	})
 }
 
+func commandLineLaunch(args []string, wd string) func(*app.App) {
+	request, connect, err := launch.Connect(args)
+	if !connect {
+		dir := launch.Dir(args, wd)
+		return func(a *app.App) { a.SetLaunchDir(dir) }
+	}
+	if err != nil {
+		return (*app.App).SetLaunchConnectError
+	}
+	return func(a *app.App) {
+		if request.IgnoredOptions != 0 {
+			log.Printf("sshyard: command-line SSH connection ignored %d unknown PuTTY option(s)", request.IgnoredOptions)
+		}
+		a.SetLaunchConnect(request, wd)
+	}
+}
+
 func main() {
 	// A later launch must not start another process. It hands its command
 	// line to the one already running, which opens the main window, and exits.
@@ -218,7 +243,7 @@ func main() {
 		return
 	}
 	wd, _ := os.Getwd()
-	launchDir := launch.Dir(os.Args[1:], wd)
+	startupLaunch := commandLineLaunch(os.Args[1:], wd)
 	// MyGo's updater relaunches with the current arguments by default.
 	// The command line belongs to this launch and has now been consumed.
 	os.Args = os.Args[:1]
@@ -231,20 +256,23 @@ func main() {
 	}
 	var a *app.App
 	var d *desktop
-	// MyGo delivers both open callbacks on the main thread. Hold only
-	// the directories that arrive before there is an App to receive them.
-	var earlyLaunchDirs []string
-	openLaunchDir := func(dir string) {
+	// MyGo delivers both open callbacks on the main thread. Hold requests
+	// that arrive before there is an App to receive them.
+	var earlyLaunches []func(*app.App)
+	// present keeps a maximized window maximized. show restores it, which a
+	// second launch must not do.
+	submitLaunch := func(action func(*app.App)) {
 		if a == nil {
-			if dir != "" {
-				earlyLaunchDirs = append(earlyLaunchDirs, dir)
-			}
+			earlyLaunches = append(earlyLaunches, action)
+			reveal = true
 			return
 		}
-		a.SetLaunchDir(dir)
-		if d != nil {
-			d.show()
+		if running != nil {
+			running.present()
+		} else {
+			reveal = true
 		}
+		action(a)
 	}
 	mygo.App.WhenReady(func() {
 		// Linux: size the window buttons' bar to its buttons, and keep text
@@ -269,11 +297,12 @@ func main() {
 			return x, y
 		}
 		a, _ = app.New(p)
-		a.SetLaunchDir(launchDir)
-		for _, dir := range earlyLaunchDirs {
-			a.SetLaunchDir(dir)
+		startupLaunch(a)
+		startupLaunch = nil
+		for _, action := range earlyLaunches {
+			action(a)
 		}
-		earlyLaunchDirs = nil
+		earlyLaunches = nil
 		installWindowStates(a)
 		mygo.App.OnQuit(a.Close)
 		prepareWindowState("main")
@@ -324,20 +353,13 @@ func main() {
 			w.OnUnmaximize(func() { a.SetMaximized(false) })
 		}
 	})
-	mygo.App.OnOpenFile(openLaunchDir)
-	// One callback: a second launch both presents this window (a maximized
-	// window stays maximized) and opens the folder its arguments name.
-	mygo.App.OnSecondInstance(func(args []string, cwd string) {
-		dir := launch.Dir(args, cwd)
-		if running == nil {
-			reveal = true
-			openLaunchDir(dir)
-			return
-		}
-		running.present()
-		if dir != "" {
-			running.app.SetLaunchDir(dir)
-		}
+	mygo.App.OnOpenFile(func(dir string) {
+		submitLaunch(func(a *app.App) { a.SetLaunchDir(dir) })
+	})
+	// A second launch presents this window (a maximized one stays maximized)
+	// and runs the command line the new process handed over.
+	mygo.App.OnSecondInstance(func(args []string, wd string) {
+		submitLaunch(commandLineLaunch(args, wd))
 	})
 	if err := mygo.App.Run(); err != nil {
 		log.Fatal(err)
