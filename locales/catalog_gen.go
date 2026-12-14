@@ -13245,6 +13245,26 @@ func (msgs Messages) MaterialUnsupported() string {
 	return Catalog.Format(msgs.locale, "materialUnsupported", nil)
 }
 
+// AiCommandStartUnconfirmed says "Could not confirm that the remote command started"
+// in the language the app shows.
+func AiCommandStartUnconfirmed() string { return In(i18n.Locale()).AiCommandStartUnconfirmed() }
+
+// AiCommandStartUnconfirmed says "Could not confirm that the remote command started"
+// in the language of msgs.
+func (msgs Messages) AiCommandStartUnconfirmed() string {
+	return Catalog.Format(msgs.locale, "aiCommandStartUnconfirmed", nil)
+}
+
+// AiCommandNullByte says "The command or working directory contains a null byte"
+// in the language the app shows.
+func AiCommandNullByte() string { return In(i18n.Locale()).AiCommandNullByte() }
+
+// AiCommandNullByte says "The command or working directory contains a null byte"
+// in the language of msgs.
+func (msgs Messages) AiCommandNullByte() string {
+	return Catalog.Format(msgs.locale, "aiCommandNullByte", nil)
+}
+
 // AiCommandOutputLimit says "Command output limit exceeded; execution cancelled and output truncated"
 // in the language the app shows.
 func AiCommandOutputLimit() string { return In(i18n.Locale()).AiCommandOutputLimit() }
@@ -16801,6 +16821,56 @@ func (msgs Messages) AiACPOptionFailed() string {
 	return Catalog.Format(msgs.locale, "aiACPOptionFailed", nil)
 }
 
+// AiACPThoughtFailed says "The ACP agent did not confirm the thinking level. Select a model or thinking level again, or clear the saved thinking…"
+// in the language the app shows.
+func AiACPThoughtFailed() string { return In(i18n.Locale()).AiACPThoughtFailed() }
+
+// AiACPThoughtFailed says "The ACP agent did not confirm the thinking level. Select a model or thinking level again, or clear the saved thinking…"
+// in the language of msgs.
+func (msgs Messages) AiACPThoughtFailed() string {
+	return Catalog.Format(msgs.locale, "aiACPThoughtFailed", nil)
+}
+
+// AiACPClearThought says "Clear saved thinking level"
+// in the language the app shows.
+func AiACPClearThought() string { return In(i18n.Locale()).AiACPClearThought() }
+
+// AiACPClearThought says "Clear saved thinking level"
+// in the language of msgs.
+func (msgs Messages) AiACPClearThought() string {
+	return Catalog.Format(msgs.locale, "aiACPClearThought", nil)
+}
+
+// AiACPModelFailed says "The ACP agent did not confirm the model. Select a model again or clear the saved model before sending."
+// in the language the app shows.
+func AiACPModelFailed() string { return In(i18n.Locale()).AiACPModelFailed() }
+
+// AiACPModelFailed says "The ACP agent did not confirm the model. Select a model again or clear the saved model before sending."
+// in the language of msgs.
+func (msgs Messages) AiACPModelFailed() string {
+	return Catalog.Format(msgs.locale, "aiACPModelFailed", nil)
+}
+
+// AiACPClearModel says "Clear saved model"
+// in the language the app shows.
+func AiACPClearModel() string { return In(i18n.Locale()).AiACPClearModel() }
+
+// AiACPClearModel says "Clear saved model"
+// in the language of msgs.
+func (msgs Messages) AiACPClearModel() string {
+	return Catalog.Format(msgs.locale, "aiACPClearModel", nil)
+}
+
+// AiACPChanging says "Applying selection…"
+// in the language the app shows.
+func AiACPChanging() string { return In(i18n.Locale()).AiACPChanging() }
+
+// AiACPChanging says "Applying selection…"
+// in the language of msgs.
+func (msgs Messages) AiACPChanging() string {
+	return Catalog.Format(msgs.locale, "aiACPChanging", nil)
+}
+
 // Snippets says "Snippets"
 // in the language the app shows.
 func Snippets() string { return In(i18n.Locale()).Snippets() }
@@ -17671,6 +17741,38 @@ func (msgs Messages) AiNoModels() string {
 	return Catalog.Format(msgs.locale, "aiNoModels", nil)
 }
 
+// AiUnlistedModel says "“{model}” isn’t in this provider’s model list. Switch to the default “{defaultModel}” or keep the current…"
+// in the language the app shows.
+func AiUnlistedModel(model string, defaultModel string) string {
+	return In(i18n.Locale()).AiUnlistedModel(model, defaultModel)
+}
+
+// AiUnlistedModel says "“{model}” isn’t in this provider’s model list. Switch to the default “{defaultModel}” or keep the current…"
+// in the language of msgs.
+func (msgs Messages) AiUnlistedModel(model string, defaultModel string) string {
+	return Catalog.Format(msgs.locale, "aiUnlistedModel", map[string]any{"model": model, "defaultModel": defaultModel})
+}
+
+// AiUseDefaultModel says "Use Default"
+// in the language the app shows.
+func AiUseDefaultModel() string { return In(i18n.Locale()).AiUseDefaultModel() }
+
+// AiUseDefaultModel says "Use Default"
+// in the language of msgs.
+func (msgs Messages) AiUseDefaultModel() string {
+	return Catalog.Format(msgs.locale, "aiUseDefaultModel", nil)
+}
+
+// AiKeepCustomModel says "Keep Custom ID"
+// in the language the app shows.
+func AiKeepCustomModel() string { return In(i18n.Locale()).AiKeepCustomModel() }
+
+// AiKeepCustomModel says "Keep Custom ID"
+// in the language of msgs.
+func (msgs Messages) AiKeepCustomModel() string {
+	return Catalog.Format(msgs.locale, "aiKeepCustomModel", nil)
+}
+
 // AiAttach says "Attach Files"
 // in the language the app shows.
 func AiAttach() string { return In(i18n.Locale()).AiAttach() }
@@ -17711,14 +17813,24 @@ func (msgs Messages) AiAttachUnsupported(name string) string {
 	return Catalog.Format(msgs.locale, "aiAttachUnsupported", map[string]any{"name": name})
 }
 
-// AiAttachTextOnly says "“{name}” can’t be attached: this agent reads text files only."
+// AiACPImageUnsupported says "This agent doesn’t support images. Remove the images or switch agents to send your question."
 // in the language the app shows.
-func AiAttachTextOnly(name string) string { return In(i18n.Locale()).AiAttachTextOnly(name) }
+func AiACPImageUnsupported() string { return In(i18n.Locale()).AiACPImageUnsupported() }
 
-// AiAttachTextOnly says "“{name}” can’t be attached: this agent reads text files only."
+// AiACPImageUnsupported says "This agent doesn’t support images. Remove the images or switch agents to send your question."
 // in the language of msgs.
-func (msgs Messages) AiAttachTextOnly(name string) string {
-	return Catalog.Format(msgs.locale, "aiAttachTextOnly", map[string]any{"name": name})
+func (msgs Messages) AiACPImageUnsupported() string {
+	return Catalog.Format(msgs.locale, "aiACPImageUnsupported", nil)
+}
+
+// AiACPPDFUnsupported says "This agent doesn’t support PDFs. Remove the PDFs or switch agents to send your question."
+// in the language the app shows.
+func AiACPPDFUnsupported() string { return In(i18n.Locale()).AiACPPDFUnsupported() }
+
+// AiACPPDFUnsupported says "This agent doesn’t support PDFs. Remove the PDFs or switch agents to send your question."
+// in the language of msgs.
+func (msgs Messages) AiACPPDFUnsupported() string {
+	return Catalog.Format(msgs.locale, "aiACPPDFUnsupported", nil)
 }
 
 // AiAttachReadFailed says "Couldn’t read “{name}”."
