@@ -257,6 +257,86 @@ func (msgs Messages) CloseBehaviorNote() string {
 	return Catalog.Format(msgs.locale, "closeBehaviorNote", nil)
 }
 
+// OpenAtLogin says "Open at login"
+// in the language the app shows.
+func OpenAtLogin() string { return In(i18n.Locale()).OpenAtLogin() }
+
+// OpenAtLogin says "Open at login"
+// in the language of msgs.
+func (msgs Messages) OpenAtLogin() string {
+	return Catalog.Format(msgs.locale, "openAtLogin", nil)
+}
+
+// OpenAtLoginNote says "Starts SSHYard when you log in to this computer. If its saved secrets cannot unlock without asking, as with a master …"
+// in the language the app shows.
+func OpenAtLoginNote() string { return In(i18n.Locale()).OpenAtLoginNote() }
+
+// OpenAtLoginNote says "Starts SSHYard when you log in to this computer. If its saved secrets cannot unlock without asking, as with a master …"
+// in the language of msgs.
+func (msgs Messages) OpenAtLoginNote() string {
+	return Catalog.Format(msgs.locale, "openAtLoginNote", nil)
+}
+
+// OpenAtLoginFailed says "Could not change whether SSHYard opens at login."
+// in the language the app shows.
+func OpenAtLoginFailed() string { return In(i18n.Locale()).OpenAtLoginFailed() }
+
+// OpenAtLoginFailed says "Could not change whether SSHYard opens at login."
+// in the language of msgs.
+func (msgs Messages) OpenAtLoginFailed() string {
+	return Catalog.Format(msgs.locale, "openAtLoginFailed", nil)
+}
+
+// OpenAtLoginApprove says "Could not open SSHYard at login. If macOS asks for approval, allow SSHYard in System Settings › General › Login I…"
+// in the language the app shows.
+func OpenAtLoginApprove() string { return In(i18n.Locale()).OpenAtLoginApprove() }
+
+// OpenAtLoginApprove says "Could not open SSHYard at login. If macOS asks for approval, allow SSHYard in System Settings › General › Login I…"
+// in the language of msgs.
+func (msgs Messages) OpenAtLoginApprove() string {
+	return Catalog.Format(msgs.locale, "openAtLoginApprove", nil)
+}
+
+// LoginShowWindow says "Show the window when opened at login"
+// in the language the app shows.
+func LoginShowWindow() string { return In(i18n.Locale()).LoginShowWindow() }
+
+// LoginShowWindow says "Show the window when opened at login"
+// in the language of msgs.
+func (msgs Messages) LoginShowWindow() string {
+	return Catalog.Format(msgs.locale, "loginShowWindow", nil)
+}
+
+// LoginShowWindowNote says "Off: SSHYard starts in the system tray, with its background services running."
+// in the language the app shows.
+func LoginShowWindowNote() string { return In(i18n.Locale()).LoginShowWindowNote() }
+
+// LoginShowWindowNote says "Off: SSHYard starts in the system tray, with its background services running."
+// in the language of msgs.
+func (msgs Messages) LoginShowWindowNote() string {
+	return Catalog.Format(msgs.locale, "loginShowWindowNote", nil)
+}
+
+// McpLockedTitle says "SSHYard is running in the background"
+// in the language the app shows.
+func McpLockedTitle() string { return In(i18n.Locale()).McpLockedTitle() }
+
+// McpLockedTitle says "SSHYard is running in the background"
+// in the language of msgs.
+func (msgs Messages) McpLockedTitle() string {
+	return Catalog.Format(msgs.locale, "mcpLockedTitle", nil)
+}
+
+// McpLockedBody says "AI agents can connect (MCP) once the saved secrets are unlocked. Click to unlock."
+// in the language the app shows.
+func McpLockedBody() string { return In(i18n.Locale()).McpLockedBody() }
+
+// McpLockedBody says "AI agents can connect (MCP) once the saved secrets are unlocked. Click to unlock."
+// in the language of msgs.
+func (msgs Messages) McpLockedBody() string {
+	return Catalog.Format(msgs.locale, "mcpLockedBody", nil)
+}
+
 // TrayOpenHosts says "Open Host Popup"
 // in the language the app shows.
 func TrayOpenHosts() string { return In(i18n.Locale()).TrayOpenHosts() }
@@ -14207,6 +14287,76 @@ func (msgs Messages) GistTokenNote() string {
 	return Catalog.Format(msgs.locale, "gistTokenNote", nil)
 }
 
+// ReadGitHubCLIToken says "Read token from GitHub CLI"
+// in the language the app shows.
+func ReadGitHubCLIToken() string { return In(i18n.Locale()).ReadGitHubCLIToken() }
+
+// ReadGitHubCLIToken says "Read token from GitHub CLI"
+// in the language of msgs.
+func (msgs Messages) ReadGitHubCLIToken() string {
+	return Catalog.Format(msgs.locale, "readGitHubCLIToken", nil)
+}
+
+// GistTokenCLINote says "Or read the token GitHub CLI (gh) is logged in with. It usually has wider scopes, such as repo; read it again after l…"
+// in the language the app shows.
+func GistTokenCLINote() string { return In(i18n.Locale()).GistTokenCLINote() }
+
+// GistTokenCLINote says "Or read the token GitHub CLI (gh) is logged in with. It usually has wider scopes, such as repo; read it again after l…"
+// in the language of msgs.
+func (msgs Messages) GistTokenCLINote() string {
+	return Catalog.Format(msgs.locale, "gistTokenCLINote", nil)
+}
+
+// GitHubCLITokenRead says "Token read from GitHub CLI. Save to keep it."
+// in the language the app shows.
+func GitHubCLITokenRead() string { return In(i18n.Locale()).GitHubCLITokenRead() }
+
+// GitHubCLITokenRead says "Token read from GitHub CLI. Save to keep it."
+// in the language of msgs.
+func (msgs Messages) GitHubCLITokenRead() string {
+	return Catalog.Format(msgs.locale, "gitHubCLITokenRead", nil)
+}
+
+// ErrGitHubCLINotFound says "GitHub CLI (gh) was not found. Install it, or enter a token."
+// in the language the app shows.
+func ErrGitHubCLINotFound() string { return In(i18n.Locale()).ErrGitHubCLINotFound() }
+
+// ErrGitHubCLINotFound says "GitHub CLI (gh) was not found. Install it, or enter a token."
+// in the language of msgs.
+func (msgs Messages) ErrGitHubCLINotFound() string {
+	return Catalog.Format(msgs.locale, "errGitHubCLINotFound", nil)
+}
+
+// ErrGitHubCLIFailed says "GitHub CLI gave no token ({detail}). Log in with gh auth login, then try again."
+// in the language the app shows.
+func ErrGitHubCLIFailed(detail string) string { return In(i18n.Locale()).ErrGitHubCLIFailed(detail) }
+
+// ErrGitHubCLIFailed says "GitHub CLI gave no token ({detail}). Log in with gh auth login, then try again."
+// in the language of msgs.
+func (msgs Messages) ErrGitHubCLIFailed(detail string) string {
+	return Catalog.Format(msgs.locale, "errGitHubCLIFailed", map[string]any{"detail": detail})
+}
+
+// ErrGitHubCLITimeout says "GitHub CLI did not answer in time."
+// in the language the app shows.
+func ErrGitHubCLITimeout() string { return In(i18n.Locale()).ErrGitHubCLITimeout() }
+
+// ErrGitHubCLITimeout says "GitHub CLI did not answer in time."
+// in the language of msgs.
+func (msgs Messages) ErrGitHubCLITimeout() string {
+	return Catalog.Format(msgs.locale, "errGitHubCLITimeout", nil)
+}
+
+// ErrGitHubCLIInvalid says "GitHub CLI did not print a valid token."
+// in the language the app shows.
+func ErrGitHubCLIInvalid() string { return In(i18n.Locale()).ErrGitHubCLIInvalid() }
+
+// ErrGitHubCLIInvalid says "GitHub CLI did not print a valid token."
+// in the language of msgs.
+func (msgs Messages) ErrGitHubCLIInvalid() string {
+	return Catalog.Format(msgs.locale, "errGitHubCLIInvalid", nil)
+}
+
 // GistID says "Gist ID"
 // in the language the app shows.
 func GistID() string { return In(i18n.Locale()).GistID() }
@@ -22645,6 +22795,16 @@ func LogSaveOutput() string { return In(i18n.Locale()).LogSaveOutput() }
 // in the language of msgs.
 func (msgs Messages) LogSaveOutput() string {
 	return Catalog.Format(msgs.locale, "logSaveOutput", nil)
+}
+
+// CopyAuthTrace says "Copy Authentication Log"
+// in the language the app shows.
+func CopyAuthTrace() string { return In(i18n.Locale()).CopyAuthTrace() }
+
+// CopyAuthTrace says "Copy Authentication Log"
+// in the language of msgs.
+func (msgs Messages) CopyAuthTrace() string {
+	return Catalog.Format(msgs.locale, "copyAuthTrace", nil)
 }
 
 // LogOpenFile says "Open Log File"

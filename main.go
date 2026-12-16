@@ -82,11 +82,13 @@ func platform() app.Platform {
 			}
 			return paths[0], nil
 		},
-		OpenWith:     openWith,
-		OpenWindow:   openWindow,
-		WatchNetwork: netwatch.Watch,
-		Awake:        awake.System(),
-		WatchSleep:   watchSleep,
+		OpenWith:       openWith,
+		OpenWindow:     openWindow,
+		WatchNetwork:   netwatch.Watch,
+		Awake:          awake.System(),
+		WatchSleep:     watchSleep,
+		OpenAtLogin:    mygo.App.OpenAtLogin,
+		SetOpenAtLogin: mygo.App.SetOpenAtLogin,
 	}
 }
 
@@ -318,6 +320,9 @@ func main() {
 			Content: ui.View(a.View),
 		}
 		applyWorkspaceChrome(&opts, windowFrameless())
+		// Started at login: in the tray, unless the window was asked for.
+		atLogin := mygo.App.WasOpenedAtLogin()
+		opts.Hidden = atLogin && !a.Settings().LoginShowWindow
 		w := mygo.NewWindow(opts)
 		rememberWindow(w, "main")
 		// macOS: right clicks over the title bar reach the tabs (see macfix),
@@ -325,6 +330,9 @@ func main() {
 		macfix.TitleBarClicks()
 		d = newDesktop(a, w)
 		running = d
+		// Login launch hides the windows first. A request that arrived
+		// before the desktop existed still presents them afterwards.
+		d.startInTray(atLogin)
 		if reveal {
 			reveal = false
 			d.present()
