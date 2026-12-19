@@ -110,6 +110,13 @@ type Status struct {
 	HasExitCode bool
 }
 
+// LostAfterReconnect distinguishes a connection lost again on the last
+// retry from a failed dial or a session with automatic retries off.
+func (st Status) LostAfterReconnect() bool {
+	return st.State == Disconnected && st.Attempt > 0 && st.Connects > 1 &&
+		(errors.Is(st.Err, errConnectionLost) || errors.Is(st.Err, ErrKeepAliveTimeout))
+}
+
 // exitStatus is the code a shell exited with, when it is known.
 type exitStatus struct {
 	code int
@@ -215,7 +222,7 @@ func New(cfg Config, opts Options, cols, rows int) *Session {
 		opts.Backoff = time.Second
 	}
 	if opts.MaxBackoff == 0 {
-		opts.MaxBackoff = 30 * time.Second
+		opts.MaxBackoff = defaultMaxBackoff
 	}
 	if !TermOK(opts.Term) {
 		opts.Term = DefaultTerm
@@ -232,7 +239,11 @@ func New(cfg Config, opts Options, cols, rows int) *Session {
 }
 
 // Config returns the session's configuration.
-func (s *Session) Config() Config { return s.cfg }
+func (s *Session) Config() Config {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.cfg
+}
 
 // Dir is the folder a shell starts in, "" for the user's home folder.
 func (s *Session) Dir() string { return s.opts.Dir }
@@ -452,6 +463,17 @@ func (s *Session) isClosed() bool {
 	return s.closed
 }
 
+const defaultMaxBackoff = 30 * time.Second
+
+// retryDelay caps before shifting so even a long-lived forward cannot
+// wrap back to a short delay.
+func (o Options) retryDelay(attempt int) time.Duration {
+	if o.Backoff <= 0 || o.Backoff > o.MaxBackoff>>(attempt-1) {
+		return o.MaxBackoff
+	}
+	return o.Backoff << (attempt - 1)
+}
+
 // run connects, runs the shell and reconnects until the session ends.
 func (s *Session) run(ctx context.Context) {
 	s.mu.Lock()
@@ -470,8 +492,7 @@ func (s *Session) run(ctx context.Context) {
 			return
 		}
 		if err == nil {
-			// Connected, and the shell ran until it ended.
-			attempt = 0
+			connected := time.Now()
 			exit, lost := s.serve(ctx)
 			if s.isClosed() {
 				return
@@ -485,6 +506,11 @@ func (s *Session) run(ctx context.Context) {
 				}
 				return
 			}
+			// Only a connection that lasted a full default backoff
+			// window is stable. Repeated short sessions share a budget.
+			if time.Since(connected) >= defaultMaxBackoff {
+				attempt = 0
+			}
 			err = lost
 			if !s.opts.AutoReconnect {
 				s.setStatus(func(st *Status) { st.State, st.Err = Disconnected, err })
@@ -496,15 +522,12 @@ func (s *Session) run(ctx context.Context) {
 			s.setStatus(func(st *Status) { st.State, st.Err = Failed, err })
 			return
 		}
-		attempt++
-		if attempt > s.opts.MaxAttempts {
-			s.setStatus(func(st *Status) { st.State, st.Err = Disconnected, err })
+		if attempt >= s.opts.MaxAttempts {
+			s.setStatus(func(st *Status) { st.State, st.Err, st.Attempt = Disconnected, err, attempt })
 			return
 		}
-		delay := s.opts.Backoff << (attempt - 1)
-		if delay > s.opts.MaxBackoff || delay <= 0 {
-			delay = s.opts.MaxBackoff
-		}
+		attempt++
+		delay := s.opts.retryDelay(attempt)
 		retry := time.Now().Add(delay)
 		s.setStatus(func(st *Status) { st.State, st.Err, st.Attempt, st.Retry = Reconnecting, err, attempt, retry })
 		timer := time.NewTimer(delay)
@@ -521,7 +544,13 @@ func (s *Session) run(ctx context.Context) {
 
 // dial gets the session a connection: the pool's shared one, or its own.
 func (s *Session) dial(ctx context.Context) (*ssh.Client, func(), error) {
-	cfg := s.cfg
+	cfg := s.Config()
+	if cfg.RefreshAgent != nil {
+		cfg.Key, cfg.AgentSocket = cfg.RefreshAgent()
+		s.mu.Lock()
+		s.cfg.Key, s.cfg.AgentSocket = cfg.Key, cfg.AgentSocket
+		s.mu.Unlock()
+	}
 	if len(cfg.Jumps) > 0 {
 		cfg.Progress = func(hop string) {
 			s.setStatus(func(st *Status) { st.Hop = hop })

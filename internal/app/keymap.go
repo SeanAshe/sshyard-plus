@@ -11,6 +11,7 @@ import (
 	"github.com/Licoy/sshyard/internal/icons"
 	"github.com/Licoy/sshyard/internal/keymap"
 	"github.com/Licoy/sshyard/internal/layout"
+	"github.com/Licoy/sshyard/internal/settings"
 	"github.com/Licoy/sshyard/locales"
 	"github.com/egoist/mygo/ui"
 )
@@ -499,6 +500,48 @@ func (a *App) altTabKey(ev ui.InputEvent) bool {
 	return false
 }
 
+// Closing the welcome page must not dismiss a sheet or a retained draft.
+// MyGo excludes shortcuts behind modals, but a sheet can also open while
+// the action is queued or while macOS is leaving full screen.
+func (a *App) canCloseWelcome(w *winState) bool {
+	// File queues and terminal transfers stay busy even with KeepAwake off.
+	if w == a.main && a.awake.Busy() != 0 {
+		return false
+	}
+	return w.page == pageWorkspace && len(w.ws.Tabs) == 0 && !w.gone && !w.closeAsk &&
+		a.settings.CloseBehavior == settings.CloseToTray && !a.quitting.Load() && !a.appLocked() &&
+		a.form == nil && a.quick == nil && a.group == nil && a.credForm == nil && a.proxyForm == nil &&
+		a.fwdForm == nil && a.imp == nil && a.migration == nil && a.snippets.form == nil &&
+		a.xfer.ask == nil && a.xfer.drop == nil && !a.palette.open
+}
+
+// CanHideMainWindow rechecks the original target after a native transition.
+func (a *App) CanHideMainWindow() bool { return a.canCloseWelcome(a.main) }
+
+func (a *App) closePaneAction() {
+	w := a.winState
+	if w.page != pageWorkspace {
+		return
+	}
+	if len(w.ws.Tabs) != 0 {
+		a.CloseFocused()
+		return
+	}
+	if a.p.HideMainWindow == nil || !a.canCloseWelcome(w) {
+		return
+	}
+	a.post(func() {
+		if !slices.Contains(a.wins, w) || !a.canCloseWelcome(w) {
+			return
+		}
+		if w == a.main {
+			a.p.HideMainWindow()
+		} else {
+			a.closeWindow(w)
+		}
+	})
+}
+
 // runAction runs the main window's action id, by its shortcut or from
 // the command palette.
 func (a *App) runAction(id string) {
@@ -537,9 +580,7 @@ func (a *App) runAction(id string) {
 	case actNewWindow:
 		a.NewWindow()
 	case actClosePane:
-		if a.page == pageWorkspace {
-			a.CloseFocused()
-		}
+		a.closePaneAction()
 	case actSplitRight:
 		a.SplitFocused(layout.Right)
 	case actSplitDown:

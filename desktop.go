@@ -25,6 +25,8 @@ type desktop struct {
 	trayErr            error
 	quitting           bool
 	changingVisibility bool
+	mainOnlyHidden     bool
+	fullScreen         fullScreenHide
 	panel              *mygo.Window
 	panelView          *app.TrayPanel
 	panelNative        desktopPanelNative
@@ -36,6 +38,14 @@ func newDesktop(a *app.App, w *mygo.Window) *desktop {
 	d := &desktop{app: a, window: w}
 	d.createTray()
 	w.OnClose(d.close)
+	if runtime.GOOS == "darwin" {
+		w.OnEnterFullScreen(func() { d.fullScreen.enter(w.SetFullScreen) })
+		w.OnLeaveFullScreen(func() {
+			if target := d.fullScreen.leave(); target != hideNone {
+				d.hideWindows(target)
+			}
+		})
+	}
 	mygo.App.OnBeforeQuit(d.beforeQuit)
 	// The workspace's windows closed for the quit open again.
 	mygo.App.OnQuitCanceled(func() { d.app.SetQuitting(false) })
@@ -129,6 +139,7 @@ func (d *desktop) activate() {
 	if d.changingVisibility || d.openingPanel {
 		return
 	}
+	d.fullScreen.cancel()
 	if !d.window.IsVisible() || d.window.IsMinimized() {
 		d.show()
 	}
@@ -148,6 +159,7 @@ func (d *desktop) present() {
 }
 
 func (d *desktop) show() {
+	d.fullScreen.cancel()
 	startingHidden = false
 	d.closePanel()
 	d.changingVisibility = true
@@ -159,9 +171,12 @@ func (d *desktop) show() {
 	}
 	d.window.Restore()
 	d.window.Show()
-	for w := range workspaceWindows {
-		w.Show()
+	if !d.mainOnlyHidden {
+		for w := range workspaceWindows {
+			w.Show()
+		}
 	}
+	d.mainOnlyHidden = false
 	d.app.SetMinimized(false)
 }
 
@@ -176,23 +191,95 @@ func (d *desktop) close(e *mygo.CloseEvent) {
 		mygo.App.Quit()
 		return
 	}
-	if d.trayErr != nil {
-		d.reportTrayError()
-		return
-	}
-	d.hide()
+	d.hide(hideAll)
 }
 
-// hide leaves the app in the tray: its windows hidden, out of the Dock or
-// the taskbar.
-func (d *desktop) hide() {
-	d.app.SetMinimized(true)
+type hideScope uint8
+
+const (
+	hideNone hideScope = iota
+	hideMain
+	hideAll
+)
+
+// AppKit's full-screen style can change before the animation finishes.
+// Never toggle during entry or order the window out of its own Space.
+type fullScreenHide struct {
+	entered, leaving bool
+	pending          hideScope
+}
+
+func (f *fullScreenHide) wait(target hideScope, full bool, set func(bool)) bool {
+	if !f.entered && !full {
+		return false
+	}
+	f.pending = max(f.pending, target)
+	if f.entered && full && !f.leaving {
+		f.leaving = true
+		set(false)
+	}
+	return true
+}
+
+func (f *fullScreenHide) enter(set func(bool)) {
+	f.entered = true
+	if f.pending != hideNone {
+		f.wait(f.pending, true, set)
+	}
+}
+
+func (f *fullScreenHide) leave() hideScope {
+	target := f.pending
+	*f = fullScreenHide{}
+	return target
+}
+
+// A reopen or quit cancels the hide, but an exit already sent to AppKit
+// remains in progress until the window actually leaves full screen.
+func (f *fullScreenHide) cancel() { f.pending = hideNone }
+
+func (d *desktop) hide(target hideScope) {
+	if d.quitting {
+		return
+	}
+	if d.trayErr != nil {
+		// The shortcut comes from an open window. Calling show here
+		// would also raise the other workspaces and move their focus.
+		if target == hideAll {
+			d.show()
+		}
+		d.app.ReportError(locales.TrayUnavailable())
+		return
+	}
+	if runtime.GOOS == "darwin" && d.fullScreen.wait(target, d.window.IsFullScreen(), d.window.SetFullScreen) {
+		return
+	}
+	d.hideWindows(target)
+}
+
+// hideWindows does the actual hiding, after any full-screen exit completes.
+func (d *desktop) hideWindows(target hideScope) {
+	if target == hideMain && !d.app.CanHideMainWindow() {
+		return
+	}
 	d.changingVisibility = true
 	defer func() { d.changingVisibility = false }()
+	d.mainOnlyHidden = target == hideMain
 	d.window.Hide()
-	for w := range workspaceWindows {
-		w.Hide()
+	if d.mainOnlyHidden {
+		// Other workspaces and file editors still need the Dock. Do not
+		// pause their collectors or bring their windows forward on restore.
+		for _, w := range mygo.Windows() {
+			if w != d.window && !w.IsFlyout() {
+				return
+			}
+		}
+	} else {
+		for w := range workspaceWindows {
+			w.Hide()
+		}
 	}
+	d.app.SetMinimized(true)
 	if runtime.GOOS == "darwin" {
 		mygo.App.Dock.Hide()
 	} else {
@@ -211,7 +298,7 @@ func (d *desktop) startInTray(atLogin bool) {
 		return
 	}
 	startingHidden = true
-	d.hide()
+	d.hide(hideAll)
 	d.app.StartInTray()
 }
 
@@ -224,6 +311,7 @@ func startsInTray(atLogin, showWindow, tray bool) bool { return atLogin && !show
 var startingHidden bool
 
 func (d *desktop) beforeQuit(e *mygo.QuitEvent) {
+	d.fullScreen.cancel()
 	d.closePanel()
 	if e.SessionEnding {
 		d.quitting = true

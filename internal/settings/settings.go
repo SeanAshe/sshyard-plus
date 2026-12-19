@@ -129,6 +129,9 @@ type Settings struct {
 	// host's name, TabTitleProgram the title its terminal's program set,
 	// or TabTitleCwd the directory its shell reported.
 	TabTitle string `json:"tabTitle,omitempty"`
+	// DuplicateTabRight opens a duplicate immediately after its source.
+	// By default, duplicates go to the end of the tab bar.
+	DuplicateTabRight bool `json:"duplicateTabRight,omitempty"`
 	// CommandDoneNotify highlights a background tab's status dot when a
 	// command finishes in its terminal; on by default.
 	CommandDoneNotify bool `json:"commandDoneNotify"`
@@ -318,6 +321,8 @@ type Settings struct {
 	MCPAllowlist bool `json:"mcpAllowlist,omitempty"`
 	// MCPAllowedHosts are the host IDs exposed when MCPAllowlist is on.
 	MCPAllowedHosts []string `json:"mcpAllowedHosts,omitempty"`
+	// AgentSocket overrides SSH_AUTH_SOCK on this device only.
+	AgentSocket string `json:"agentSocket,omitempty"`
 	// LocalKeys lets a host that asks for its password first try the SSH
 	// agent's keys and the key files of this computer. On by default.
 	LocalKeys bool `json:"localKeys"`
@@ -909,8 +914,8 @@ func (s *Settings) normalizeACP() {
 // the API key is keychain.AIKey(ID). Model is the default model a pane
 // asks; Models are the endpoint's chat models, as last fetched.
 //
-// A nil Temperature, TopP or MaxTokens is not sent, so the provider's
-// default applies. LegacyMaxTokens sends a Chat Completions limit as
+// Optional parameters override provider defaults. A per-model output limit
+// applies only if enabled and MaxTokens is nil. LegacyMaxTokens sends the limit as
 // max_tokens instead of max_completion_tokens.
 type AIProvider struct {
 	ID              string            `json:"id"`
@@ -927,6 +932,8 @@ type AIProvider struct {
 	// Proxy is how the requests go out: "" the system's proxy settings,
 	// ProxyDirect none, else a proxy's ID.
 	Proxy string `json:"proxy,omitempty"`
+	// ModelDefaults is keyed by exact wire ID, independent of Models.
+	ModelDefaults map[string]AIModelDefaults `json:"modelDefaults,omitempty"`
 }
 
 // ProxyDirect is the proxy choice of AIProvider.Proxy and UpdateProxy
@@ -1496,6 +1503,7 @@ func (p *AIProvider) normalize() {
 			p.MaxTokens = &v
 		}
 	}
+	p.normalizeModelDefaults()
 	p.Models = cleanList(p.Models)
 	if len(p.Models) > AIModelsMax {
 		p.Models = p.Models[:AIModelsMax]

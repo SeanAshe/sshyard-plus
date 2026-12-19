@@ -86,6 +86,13 @@ var ErrNoBanner = errors.New("session: the server sent no SSH greeting")
 // the shell within shellWait: it left a request unanswered.
 var ErrNoShell = errors.New("session: the server did not start the shell")
 
+// negotiationError hides the peer's algorithm lists from error text
+// while keeping the full handshake error available through errors.As.
+type negotiationError struct{ err error }
+
+func (*negotiationError) Error() string   { return "session: SSH algorithm negotiation failed" }
+func (e *negotiationError) Unwrap() error { return e.err }
+
 // Config is how to connect to a host.
 type Config struct {
 	Addr string // host:port
@@ -106,6 +113,10 @@ type Config struct {
 	// (a shell, SFTP) on one authenticated connection.
 	Pool *Pool
 	Key  string
+	// AgentSocket is this dial's local SSH agent socket for all hops.
+	// Sessions refresh it together with Key before each (re)connect.
+	AgentSocket  string
+	RefreshAgent func() (key, socket string)
 	// Name names the host in progress reports; ID identifies it in a
 	// HopError.
 	Name, ID string
@@ -143,13 +154,13 @@ func orDefault(d time.Duration) time.Duration {
 // once ctx is), and the keys offered with TryAgent and LocalKeys, nil
 // for none. tr hears the methods and the keys offered, and which key
 // signs.
-func authMethods(ctx context.Context, cr Credentials, kbd ssh.KeyboardInteractiveChallenge, tr *authTrace) ([]ssh.AuthMethod, io.Closer, *keyOffer, error) {
+func (cfg *Config) authMethods(ctx context.Context, cr Credentials, kbd ssh.KeyboardInteractiveChallenge, tr *authTrace) ([]ssh.AuthMethod, io.Closer, *keyOffer, error) {
 	var ms []ssh.AuthMethod
 	var names []string
 	var closer io.Closer
 	var offer *keyOffer
 	if cr.Agent {
-		signers, c, err := agentSigners(ctx)
+		signers, c, err := agentSigners(ctx, cfg.AgentSocket)
 		if err != nil {
 			return nil, nil, nil, err
 		}
@@ -157,11 +168,21 @@ func authMethods(ctx context.Context, cr Credentials, kbd ssh.KeyboardInteractiv
 		names = append(names, "publickey")
 	} else if cr.TryAgent || len(cr.LocalKeys) > 0 {
 		var signers []ssh.Signer
+		var err error
 		if cr.TryAgent {
-			// No agent, or none that answers, is no error here.
-			signers, closer, _ = agentSigners(ctx)
+			signers, closer, err = agentSigners(ctx, cfg.AgentSocket)
 		}
-		if offer = offerKeys(cr, signers); len(offer.signers) > 0 {
+		offer = offerKeys(cr, signers)
+		// Auto tolerates an absent default agent and an empty keyring.
+		// A broken override never selects another agent. Independent
+		// key files can still sign; record the problem in the login trace.
+		if err != nil && err != ErrAgentUnavailable && !errors.Is(err, ErrAgentEmpty) {
+			if !errors.Is(err, ErrAgentSocketUnavailable) || len(offer.signers) == 0 {
+				return nil, nil, nil, err
+			}
+			tr.add("configured SSH agent unavailable; trying local key files")
+		}
+		if len(offer.signers) > 0 {
 			ms = append(ms, ssh.PublicKeys(tr.signers("agent or this computer's key file", offer.signers)...))
 			names = append(names, "publickey")
 		} else {
@@ -297,7 +318,7 @@ func Dial(ctx context.Context, cfg Config) (*ssh.Client, error) {
 			dial = cfg.Dial
 		}
 		tr.hop(i, len(hops), i < len(cfg.Jumps))
-		c, err := dialHop(ctx, hop, dial, orDefault(hop.Timeout), cfg.Ask, tr)
+		c, err := cfg.dialHop(ctx, hop, dial, tr)
 		if err != nil {
 			closeUnder()
 			if len(cfg.Jumps) > 0 {
@@ -320,7 +341,8 @@ func Dial(ctx context.Context, cfg Config) (*ssh.Client, error) {
 
 // dialHop connects and logs in to one hop, asking the user with ask the
 // questions the saved password does not answer; tr records the login.
-func dialHop(ctx context.Context, hop Hop, dial func(ctx context.Context, network, addr string) (net.Conn, error), timeout time.Duration, ask Ask, tr *authTrace) (*ssh.Client, error) {
+func (cfg *Config) dialHop(ctx context.Context, hop Hop, dial func(ctx context.Context, network, addr string) (net.Conn, error), tr *authTrace) (*ssh.Client, error) {
+	timeout := orDefault(hop.Timeout)
 	if hop.HostKey == nil {
 		return nil, errors.New("session: no host key callback")
 	}
@@ -335,8 +357,8 @@ func dialHop(ctx context.Context, hop Hop, dial func(ctx context.Context, networ
 	if cr.User != "" {
 		user = cr.User
 	}
-	kbd := &responder{password: cr.Password, declinePassword: cr.Password != "" || cr.PasswordPrompt, ask: ask, hop: hop.Name, user: user, trace: tr}
-	methods, closer, offer, err := authMethods(ctx, cr, kbd.answer, tr)
+	kbd := &responder{password: cr.Password, declinePassword: cr.Password != "" || cr.PasswordPrompt, ask: cfg.Ask, hop: hop.Name, user: user, trace: tr}
+	methods, closer, offer, err := cfg.authMethods(ctx, cr, kbd.answer, tr)
 	if err != nil {
 		return nil, err
 	}
@@ -386,6 +408,11 @@ func dialHop(ctx context.Context, hop Hop, dial func(ctx context.Context, networ
 		conn.Close()
 		if err == nil {
 			err = ctx.Err()
+		}
+		// The peer's algorithm names can contain text that looks like
+		// an authentication failure. Match the typed error first.
+		if errors.As(err, new(*ssh.AlgorithmNegotiationError)) {
+			return nil, &negotiationError{err}
 		}
 		var ne net.Error
 		timedOut := ctx.Err() != nil || errors.As(err, &ne) && ne.Timeout()
@@ -530,6 +557,8 @@ const (
 	// KindPreConnect: the host's pre-connect command failed, or could
 	// not be read (PreConnectError, ErrPreConnectRead).
 	KindPreConnect
+	// KindNegotiation: no common algorithm during the SSH handshake.
+	KindNegotiation
 	KindOther
 )
 
@@ -553,6 +582,8 @@ func Classify(err error) Kind {
 		return KindProxyAuth
 	case errors.As(err, new(*netproxy.Error)), errors.As(err, new(*netproxy.RefusedError)):
 		return KindProxy
+	case errors.As(err, new(*ssh.AlgorithmNegotiationError)):
+		return KindNegotiation
 	case errors.As(err, new(*LocalKeyError)):
 		return KindLocalKey
 	case errors.As(err, new(*KeysRefusedError)):
