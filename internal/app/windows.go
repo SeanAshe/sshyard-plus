@@ -29,9 +29,10 @@ import (
 type winState struct {
 	// id numbers the window, 1 for the main one; key names its place and
 	// size between launches (WindowSpec.StateKey).
-	id  int
-	key string
-	ws  *layout.Workspace
+	id      int
+	key     string
+	ws      *layout.Workspace
+	tabKeys tabSysChar
 	// page is what the window shows; only the main one shows the settings.
 	page page
 	// tabStart is the first tab the title bar shows when not all fit, the
@@ -67,6 +68,7 @@ type winState struct {
 	// WindowControls), maximized whether the window is
 	win       *WindowControls
 	maximized bool
+	screen    desktopScreen
 	// native is another window once it is open; nil for the main one,
 	// which main.go owns.
 	native Window
@@ -203,6 +205,10 @@ func (a *App) openNative(w *winState, x, y int, placed bool) {
 			a.post(func() { w.win = &ctl })
 		},
 		Maximized: func(on bool) { a.post(func() { w.maximized = on }) },
+		FullScreen: func(on bool, set func(bool)) {
+			a.post(func() { w.fullScreenChanged(on, set) })
+		},
+		WatchTabKeys: w.tabKeys.watch,
 	}
 	go func() {
 		win := a.p.OpenWindow(spec)
@@ -266,6 +272,7 @@ func (a *App) windowClosing(w *winState) bool {
 // windowClosed forgets window w, gone: its panes close with it. While the
 // app quits they stay, for the layout to keep.
 func (a *App) windowClosed(w *winState, quitting bool) {
+	w.fullScreenChanged(false, nil)
 	w.native, w.closeAsk = nil, false
 	if !slices.Contains(a.wins, w) {
 		return

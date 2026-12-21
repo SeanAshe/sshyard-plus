@@ -1319,6 +1319,16 @@ func (msgs Messages) Settings() string {
 	return Catalog.Format(msgs.locale, "settings", nil)
 }
 
+// SettingsMenu says "Settings Menu"
+// in the language the app shows.
+func SettingsMenu() string { return In(i18n.Locale()).SettingsMenu() }
+
+// SettingsMenu says "Settings Menu"
+// in the language of msgs.
+func (msgs Messages) SettingsMenu() string {
+	return Catalog.Format(msgs.locale, "settingsMenu", nil)
+}
+
 // Appearance says "Appearance"
 // in the language the app shows.
 func Appearance() string { return In(i18n.Locale()).Appearance() }
@@ -9017,6 +9027,26 @@ func (msgs Messages) UiZoomDesc() string {
 	return Catalog.Format(msgs.locale, "uiZoomDesc", nil)
 }
 
+// CompactTitleBar says "Compact Title Bar"
+// in the language the app shows.
+func CompactTitleBar() string { return In(i18n.Locale()).CompactTitleBar() }
+
+// CompactTitleBar says "Compact Title Bar"
+// in the language of msgs.
+func (msgs Messages) CompactTitleBar() string {
+	return Catalog.Format(msgs.locale, "compactTitleBar", nil)
+}
+
+// CompactTitleBarDesc says "Make room for tabs by moving Check for Updates, GitHub Repository, and Feedback / Community into the Settings menu."
+// in the language the app shows.
+func CompactTitleBarDesc() string { return In(i18n.Locale()).CompactTitleBarDesc() }
+
+// CompactTitleBarDesc says "Make room for tabs by moving Check for Updates, GitHub Repository, and Feedback / Community into the Settings menu."
+// in the language of msgs.
+func (msgs Messages) CompactTitleBarDesc() string {
+	return Catalog.Format(msgs.locale, "compactTitleBarDesc", nil)
+}
+
 // HighlightSection says "Keyword Highlighting"
 // in the language the app shows.
 func HighlightSection() string { return In(i18n.Locale()).HighlightSection() }
@@ -14855,6 +14885,16 @@ func FeedbackQQGroup() string { return In(i18n.Locale()).FeedbackQQGroup() }
 // in the language of msgs.
 func (msgs Messages) FeedbackQQGroup() string {
 	return Catalog.Format(msgs.locale, "feedbackQQGroup", nil)
+}
+
+// FeedbackQQCommunity says "QQ Community Group"
+// in the language the app shows.
+func FeedbackQQCommunity() string { return In(i18n.Locale()).FeedbackQQCommunity() }
+
+// FeedbackQQCommunity says "QQ Community Group"
+// in the language of msgs.
+func (msgs Messages) FeedbackQQCommunity() string {
+	return Catalog.Format(msgs.locale, "feedbackQQCommunity", nil)
 }
 
 // CrumbsLabel says "Path"
@@ -21559,11 +21599,11 @@ func (msgs Messages) RemoteDesktop() string {
 	return Catalog.Format(msgs.locale, "remoteDesktop", nil)
 }
 
-// RdpHostHint says "A Windows remote desktop (RDP). It opens as a desktop in a tab; files, terminal and AI are not available on it."
+// RdpHostHint says "Windows remote desktop (RDP). The files pane, terminal and AI are unavailable for this host."
 // in the language the app shows.
 func RdpHostHint() string { return In(i18n.Locale()).RdpHostHint() }
 
-// RdpHostHint says "A Windows remote desktop (RDP). It opens as a desktop in a tab; files, terminal and AI are not available on it."
+// RdpHostHint says "Windows remote desktop (RDP). The files pane, terminal and AI are unavailable for this host."
 // in the language of msgs.
 func (msgs Messages) RdpHostHint() string {
 	return Catalog.Format(msgs.locale, "rdpHostHint", nil)
@@ -21639,21 +21679,21 @@ func (msgs Messages) FieldRdpResolution() string {
 	return Catalog.Format(msgs.locale, "fieldRdpResolution", nil)
 }
 
-// RdpResolutionFit says "Fit pane"
+// RdpResolutionFit says "Automatic"
 // in the language the app shows.
 func RdpResolutionFit() string { return In(i18n.Locale()).RdpResolutionFit() }
 
-// RdpResolutionFit says "Fit pane"
+// RdpResolutionFit says "Automatic"
 // in the language of msgs.
 func (msgs Messages) RdpResolutionFit() string {
 	return Catalog.Format(msgs.locale, "rdpResolutionFit", nil)
 }
 
-// RdpResolutionCustom says "Fixed"
+// RdpResolutionCustom says "Fixed size"
 // in the language the app shows.
 func RdpResolutionCustom() string { return In(i18n.Locale()).RdpResolutionCustom() }
 
-// RdpResolutionCustom says "Fixed"
+// RdpResolutionCustom says "Fixed size"
 // in the language of msgs.
 func (msgs Messages) RdpResolutionCustom() string {
 	return Catalog.Format(msgs.locale, "rdpResolutionCustom", nil)
@@ -21667,6 +21707,26 @@ func RdpResolutionFitHint() string { return In(i18n.Locale()).RdpResolutionFitHi
 // in the language of msgs.
 func (msgs Messages) RdpResolutionFitHint() string {
 	return Catalog.Format(msgs.locale, "rdpResolutionFitHint", nil)
+}
+
+// RdpResolutionWindowsHint says "In SSHYard, the desktop follows the pane size. Remote Desktop Connection (mstsc) starts with the usable area of the c…"
+// in the language the app shows.
+func RdpResolutionWindowsHint() string { return In(i18n.Locale()).RdpResolutionWindowsHint() }
+
+// RdpResolutionWindowsHint says "In SSHYard, the desktop follows the pane size. Remote Desktop Connection (mstsc) starts with the usable area of the c…"
+// in the language of msgs.
+func (msgs Messages) RdpResolutionWindowsHint() string {
+	return Catalog.Format(msgs.locale, "rdpResolutionWindowsHint", nil)
+}
+
+// RdpResolutionCustomHint says "Enter width × height in pixels (200–8192 each)."
+// in the language the app shows.
+func RdpResolutionCustomHint() string { return In(i18n.Locale()).RdpResolutionCustomHint() }
+
+// RdpResolutionCustomHint says "Enter width × height in pixels (200–8192 each)."
+// in the language of msgs.
+func (msgs Messages) RdpResolutionCustomHint() string {
+	return Catalog.Format(msgs.locale, "rdpResolutionCustomHint", nil)
 }
 
 // RdpWidth says "Width"
@@ -21699,14 +21759,84 @@ func (msgs Messages) RdpInvalidSize() string {
 	return Catalog.Format(msgs.locale, "rdpInvalidSize", nil)
 }
 
-// RdpClipboard says "Share the clipboard text"
+// RdpClipboard says "Share clipboard"
 // in the language the app shows.
 func RdpClipboard() string { return In(i18n.Locale()).RdpClipboard() }
 
-// RdpClipboard says "Share the clipboard text"
+// RdpClipboard says "Share clipboard"
 // in the language of msgs.
 func (msgs Messages) RdpClipboard() string {
 	return Catalog.Format(msgs.locale, "rdpClipboard", nil)
+}
+
+// RdpClipboardHint says "The built-in SSHYard client shares text and asks before pasting local files into the remote desktop."
+// in the language the app shows.
+func RdpClipboardHint() string { return In(i18n.Locale()).RdpClipboardHint() }
+
+// RdpClipboardHint says "The built-in SSHYard client shares text and asks before pasting local files into the remote desktop."
+// in the language of msgs.
+func (msgs Messages) RdpClipboardHint() string {
+	return Catalog.Format(msgs.locale, "rdpClipboardHint", nil)
+}
+
+// RdpPasteTitle says "Paste files into this remote desktop? ({count})"
+// in the language the app shows.
+func RdpPasteTitle(count string) string { return In(i18n.Locale()).RdpPasteTitle(count) }
+
+// RdpPasteTitle says "Paste files into this remote desktop? ({count})"
+// in the language of msgs.
+func (msgs Messages) RdpPasteTitle(count string) string {
+	return Catalog.Format(msgs.locale, "rdpPasteTitle", map[string]any{"count": count})
+}
+
+// RdpPasteDisabled says "Clipboard sharing is off for this host."
+// in the language the app shows.
+func RdpPasteDisabled() string { return In(i18n.Locale()).RdpPasteDisabled() }
+
+// RdpPasteDisabled says "Clipboard sharing is off for this host."
+// in the language of msgs.
+func (msgs Messages) RdpPasteDisabled() string {
+	return Catalog.Format(msgs.locale, "rdpPasteDisabled", nil)
+}
+
+// RdpPasteUnavailable says "File clipboard sharing is unavailable on this remote desktop."
+// in the language the app shows.
+func RdpPasteUnavailable() string { return In(i18n.Locale()).RdpPasteUnavailable() }
+
+// RdpPasteUnavailable says "File clipboard sharing is unavailable on this remote desktop."
+// in the language of msgs.
+func (msgs Messages) RdpPasteUnavailable() string {
+	return Catalog.Format(msgs.locale, "rdpPasteUnavailable", nil)
+}
+
+// RdpPasteSource says "Check file names and permissions. Select up to {limit} regular files under 2 GiB each, without folders, symbolic link…"
+// in the language the app shows.
+func RdpPasteSource(limit string) string { return In(i18n.Locale()).RdpPasteSource(limit) }
+
+// RdpPasteSource says "Check file names and permissions. Select up to {limit} regular files under 2 GiB each, without folders, symbolic link…"
+// in the language of msgs.
+func (msgs Messages) RdpPasteSource(limit string) string {
+	return Catalog.Format(msgs.locale, "rdpPasteSource", map[string]any{"limit": limit})
+}
+
+// RdpPasteRejected says "The remote desktop rejected the file paste, the clipboard changed or the request timed out."
+// in the language the app shows.
+func RdpPasteRejected() string { return In(i18n.Locale()).RdpPasteRejected() }
+
+// RdpPasteRejected says "The remote desktop rejected the file paste, the clipboard changed or the request timed out."
+// in the language of msgs.
+func (msgs Messages) RdpPasteRejected() string {
+	return Catalog.Format(msgs.locale, "rdpPasteRejected", nil)
+}
+
+// RdpPasteFailed says "Could not paste files into the remote desktop."
+// in the language the app shows.
+func RdpPasteFailed() string { return In(i18n.Locale()).RdpPasteFailed() }
+
+// RdpPasteFailed says "Could not paste files into the remote desktop."
+// in the language of msgs.
+func (msgs Messages) RdpPasteFailed() string {
+	return Catalog.Format(msgs.locale, "rdpPasteFailed", nil)
 }
 
 // RdpAdminSession says "Connect to the administrative session"
@@ -21737,6 +21867,26 @@ func RdpManualLoginHint() string { return In(i18n.Locale()).RdpManualLoginHint()
 // in the language of msgs.
 func (msgs Messages) RdpManualLoginHint() string {
 	return Catalog.Format(msgs.locale, "rdpManualLoginHint", nil)
+}
+
+// RdpScreenEnter says "Enter Full Screen"
+// in the language the app shows.
+func RdpScreenEnter() string { return In(i18n.Locale()).RdpScreenEnter() }
+
+// RdpScreenEnter says "Enter Full Screen"
+// in the language of msgs.
+func (msgs Messages) RdpScreenEnter() string {
+	return Catalog.Format(msgs.locale, "rdpScreenEnter", nil)
+}
+
+// RdpScreenExit says "Exit Full Screen"
+// in the language the app shows.
+func RdpScreenExit() string { return In(i18n.Locale()).RdpScreenExit() }
+
+// RdpScreenExit says "Exit Full Screen"
+// in the language of msgs.
+func (msgs Messages) RdpScreenExit() string {
+	return Catalog.Format(msgs.locale, "rdpScreenExit", nil)
 }
 
 // RdpSendCtrlAltDel says "Send Ctrl+Alt+Del"
@@ -26679,11 +26829,11 @@ func (msgs Messages) RdpClient() string {
 	return Catalog.Format(msgs.locale, "rdpClient", nil)
 }
 
-// RdpClientNote says "Remote Desktop Connection is the client that comes with Windows. Hosts behind a proxy or jump hosts are reached throu…"
+// RdpClientNote says "Windows includes Remote Desktop Connection (mstsc). Set the resolution under Edit Host › Resolution. Hosts behind a…"
 // in the language the app shows.
 func RdpClientNote() string { return In(i18n.Locale()).RdpClientNote() }
 
-// RdpClientNote says "Remote Desktop Connection is the client that comes with Windows. Hosts behind a proxy or jump hosts are reached throu…"
+// RdpClientNote says "Windows includes Remote Desktop Connection (mstsc). Set the resolution under Edit Host › Resolution. Hosts behind a…"
 // in the language of msgs.
 func (msgs Messages) RdpClientNote() string {
 	return Catalog.Format(msgs.locale, "rdpClientNote", nil)
@@ -26737,6 +26887,16 @@ func RdpOpenedInSystem(name string) string { return In(i18n.Locale()).RdpOpenedI
 // in the language of msgs.
 func (msgs Messages) RdpOpenedInSystem(name string) string {
 	return Catalog.Format(msgs.locale, "rdpOpenedInSystem", map[string]any{"name": name})
+}
+
+// RdpSystemResolutionHint says "Right-click the host and choose Edit › Resolution to change the desktop size."
+// in the language the app shows.
+func RdpSystemResolutionHint() string { return In(i18n.Locale()).RdpSystemResolutionHint() }
+
+// RdpSystemResolutionHint says "Right-click the host and choose Edit › Resolution to change the desktop size."
+// in the language of msgs.
+func (msgs Messages) RdpSystemResolutionHint() string {
+	return Catalog.Format(msgs.locale, "rdpSystemResolutionHint", nil)
 }
 
 // RdpSystemFailed says "Couldn't start Remote Desktop Connection: {error}"

@@ -81,6 +81,9 @@ type Platform struct {
 	// MainWindowPosition is where the main window's top-left corner is on
 	// the screen, for a tab torn out of it; nil can't tell.
 	MainWindowPosition func() (x, y int)
+	// RDPWorkArea reports the launch display's usable size in DIPs and
+	// pixels per DIP for the Windows RDP client. Nil means unknown.
+	RDPWorkArea func() (width, height int, scale float64)
 	// CacheDir is where files opened in another app are copied, the
 	// user's cache folder when "".
 	CacheDir string
@@ -172,6 +175,11 @@ type WindowSpec struct {
 	Workspace bool
 	Controls  func(WindowControls)
 	Maximized func(bool)
+	// FullScreen receives the native state and the request function
+	// when the window opens and when a transition completes.
+	FullScreen func(on bool, set func(bool))
+	// WatchTabKeys attaches the workspace's Windows menu-key handler on the UI thread.
+	WatchTabKeys func(hwnd uintptr)
 	// X and Y are where its top-left corner goes on the screen, when
 	// Placed; else the system places it.
 	X, Y   int
@@ -439,10 +447,11 @@ type App struct {
 	searchOpen  bool // the search shows its field across the toolbar
 	// newTabQuery is the search of the "+" menu's hosts, while it shows.
 	newTabQuery string
-	// sideHosts are the hosts the sidebar shows; frame counts the main
-	// window's builds (paneWake).
-	sideHosts hostsView
-	frame     uint64
+	// sideHosts are the sidebar groups, hostOptions the names shared by
+	// host pickers. frame counts the main window's builds (paneWake).
+	sideHosts   hostsView
+	hostOptions hostChoiceList
+	frame       uint64
 	// ping is the hosts' latency the sidebar shows
 	ping pingState
 	// multi is the sidebar choosing several hosts and groups
@@ -522,6 +531,7 @@ type App struct {
 	osc52KiB                 float64
 	clip                     clipGate
 	clipAsk                  *oscAsk
+	rdPaste                  *desktopPaste
 	// xfer is the questions of the terminals' transfers; xferZmodemOn and
 	// xferTrzszOn mirror settings.ZmodemEnabled/TrzszEnabled off the UI thread.
 	xfer         xferState
@@ -946,6 +956,8 @@ func (a *App) ApplySettings(s settings.Settings) error {
 	a.xferTrzszOn.Store(s.TrzszEnabled())
 	if old.Background != s.Background {
 		a.background.preview = nil
+	}
+	if old.Background != s.Background || old.CompactTitleBar != s.CompactTitleBar {
 		a.invalidate()
 	}
 	for _, c := range a.conns {
@@ -1797,7 +1809,13 @@ func (a *App) finishCloseSession(c *conn) {
 	if a.clipAsk != nil && a.clipAsk.pane == id {
 		a.clipAsk = nil
 	}
+	if a.rdPaste != nil && a.rdPaste.d == c.rd {
+		a.cancelDesktopPaste()
+	}
 	a.dropXferAsk(id)
+	if a.screen.id == id {
+		a.leaveDesktopScreen()
+	}
 	a.keepRailWidth(c)
 	t, _ := a.ws.Locate(id)
 	active := t != nil && t == a.ws.ActiveTab()

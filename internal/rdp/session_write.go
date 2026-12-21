@@ -71,6 +71,13 @@ func (s *Session) flushRequests(ctx context.Context, c *activeConn) error {
 	if r.overflow {
 		return &Error{Kind: KindOther, Err: errors.New("RDP input queue exceeded its limit")}
 	}
+	// A paste key in this batch must see the new text, not a previous file offer.
+	if clipEnabled && r.hasClip {
+		var invalid *clipboardInputError
+		if err := c.channels.setClipboard(r.clipboard); err != nil && !errors.As(err, &invalid) {
+			return err
+		}
+	}
 	limit := maxInputEvents
 	if c.transport.sec != nil && c.caps.input&(inputFlagFast|inputFlagFast2) != 0 {
 		limit = 15
@@ -87,11 +94,8 @@ func (s *Session) flushRequests(ctx context.Context, c *activeConn) error {
 			return err
 		}
 	}
-	if clipEnabled && r.hasClip {
-		var invalid *clipboardInputError
-		if err := c.channels.setClipboard(r.clipboard); err != nil && !errors.As(err, &invalid) {
-			return err
-		}
+	if err := s.flushFilePaste(c); err != nil {
+		return err
 	}
 	if r.resize != nil {
 		handled, err := c.channels.resize(r.resize.width, r.resize.height, r.resize.scale)
@@ -196,6 +200,7 @@ func (s *Session) SetClipboard(text string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if c := s.connectedLocked(); c != nil && s.cfg.Clipboard && c.cfg.Clipboard {
+		c.clipEpoch++
 		c.requests.clipboard, c.requests.hasClip = text, true
 		c.signal()
 	}

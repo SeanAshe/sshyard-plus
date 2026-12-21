@@ -37,11 +37,26 @@ func themeSource(m theme.Mode) mygo.ThemeSource {
 	return mygo.ThemeSystem
 }
 
+// rdpWorkArea reads the monitor of the focused window, or the primary
+// display when the app has no focused window.
+func rdpWorkArea() (int, int, float64) {
+	var d mygo.Display
+	mygo.RunOnMain(func() {
+		if w := mygo.FocusedWindow(); w != nil {
+			d = mygo.Screen.DisplayMatching(w.Bounds())
+		} else {
+			d = mygo.Screen.PrimaryDisplay()
+		}
+	})
+	return d.WorkArea.Width, d.WorkArea.Height, d.ScaleFactor
+}
+
 // platform is the app's hooks into MyGo.
 func platform() app.Platform {
 	return app.Platform{
 		Post:           postUI,
 		ResolveStorage: storagePaths,
+		RDPWorkArea:    rdpWorkArea,
 		InstallStdLog:  true,
 		Version:        mygo.App.Version(),
 		Storage:        storage,
@@ -334,12 +349,16 @@ func main() {
 		atLogin := mygo.App.WasOpenedAtLogin()
 		opts.Hidden = atLogin && !a.Settings().LoginShowWindow
 		w := mygo.NewWindow(opts)
+		if runtime.GOOS == "windows" {
+			a.WatchTabKeys(w.NativeHandle())
+		}
 		rememberWindow(w, "main")
 		// macOS: right clicks over the title bar reach the tabs (see macfix),
 		// once the window has made MyGo's view class.
 		macfix.TitleBarClicks()
 		d = newDesktop(a, w)
 		running = d
+		watchDesktopScreen(w, a.MainFullScreen, &d.fullScreen)
 		// Login launch hides the windows first. A request that arrived
 		// before the desktop existed still presents them afterwards.
 		d.startInTray(atLogin)
