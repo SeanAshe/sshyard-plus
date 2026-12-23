@@ -5205,6 +5205,126 @@ func (msgs Messages) DeleteItem() string {
 	return Catalog.Format(msgs.locale, "deleteItem", nil)
 }
 
+// QuickDeleteOption says "Delete quickly on the server"
+// in the language the app shows.
+func QuickDeleteOption() string { return In(i18n.Locale()).QuickDeleteOption() }
+
+// QuickDeleteOption says "Delete quickly on the server"
+// in the language of msgs.
+func (msgs Messages) QuickDeleteOption() string {
+	return Catalog.Format(msgs.locale, "quickDeleteOption", nil)
+}
+
+// QuickDeleteNote says "The server deletes them itself, much faster for folders with many files. Once started it can’t be canceled, and it …"
+// in the language the app shows.
+func QuickDeleteNote() string { return In(i18n.Locale()).QuickDeleteNote() }
+
+// QuickDeleteNote says "The server deletes them itself, much faster for folders with many files. Once started it can’t be canceled, and it …"
+// in the language of msgs.
+func (msgs Messages) QuickDeleteNote() string {
+	return Catalog.Format(msgs.locale, "quickDeleteNote", nil)
+}
+
+// QuickDeleteProgress says "Show deletion percentage"
+// in the language the app shows.
+func QuickDeleteProgress() string { return In(i18n.Locale()).QuickDeleteProgress() }
+
+// QuickDeleteProgress says "Show deletion percentage"
+// in the language of msgs.
+func (msgs Messages) QuickDeleteProgress() string {
+	return Catalog.Format(msgs.locale, "quickDeleteProgress", nil)
+}
+
+// QuickDeleteHint says "Counts files and folders first. This may take longer and requires GNU find."
+// in the language the app shows.
+func QuickDeleteHint() string { return In(i18n.Locale()).QuickDeleteHint() }
+
+// QuickDeleteHint says "Counts files and folders first. This may take longer and requires GNU find."
+// in the language of msgs.
+func (msgs Messages) QuickDeleteHint() string {
+	return Catalog.Format(msgs.locale, "quickDeleteHint", nil)
+}
+
+// QuickDeleteCounting says "Counting files and folders…"
+// in the language the app shows.
+func QuickDeleteCounting() string { return In(i18n.Locale()).QuickDeleteCounting() }
+
+// QuickDeleteCounting says "Counting files and folders…"
+// in the language of msgs.
+func (msgs Messages) QuickDeleteCounting() string {
+	return Catalog.Format(msgs.locale, "quickDeleteCounting", nil)
+}
+
+// QuickDeleting says "Quick delete in progress…"
+// in the language the app shows.
+func QuickDeleting() string { return In(i18n.Locale()).QuickDeleting() }
+
+// QuickDeleting says "Quick delete in progress…"
+// in the language of msgs.
+func (msgs Messages) QuickDeleting() string {
+	return Catalog.Format(msgs.locale, "quickDeleting", nil)
+}
+
+// QuickDeleteDone says "Quick delete complete"
+// in the language the app shows.
+func QuickDeleteDone() string { return In(i18n.Locale()).QuickDeleteDone() }
+
+// QuickDeleteDone says "Quick delete complete"
+// in the language of msgs.
+func (msgs Messages) QuickDeleteDone() string {
+	return Catalog.Format(msgs.locale, "quickDeleteDone", nil)
+}
+
+// QuickDeleteProtected says "Quick delete is blocked for this protected path: {path}"
+// in the language the app shows.
+func QuickDeleteProtected(path string) string { return In(i18n.Locale()).QuickDeleteProtected(path) }
+
+// QuickDeleteProtected says "Quick delete is blocked for this protected path: {path}"
+// in the language of msgs.
+func (msgs Messages) QuickDeleteProtected(path string) string {
+	return Catalog.Format(msgs.locale, "quickDeleteProtected", map[string]any{"path": path})
+}
+
+// QuickDeleteChanged says "The connection, path or selection changed. Refresh and check the files."
+// in the language the app shows.
+func QuickDeleteChanged() string { return In(i18n.Locale()).QuickDeleteChanged() }
+
+// QuickDeleteChanged says "The connection, path or selection changed. Refresh and check the files."
+// in the language of msgs.
+func (msgs Messages) QuickDeleteChanged() string {
+	return Catalog.Format(msgs.locale, "quickDeleteChanged", nil)
+}
+
+// QuickDeleteUnavailable says "Quick delete isn’t available here. Delete without it instead. The server must allow SSH commands, show them the sam…"
+// in the language the app shows.
+func QuickDeleteUnavailable() string { return In(i18n.Locale()).QuickDeleteUnavailable() }
+
+// QuickDeleteUnavailable says "Quick delete isn’t available here. Delete without it instead. The server must allow SSH commands, show them the sam…"
+// in the language of msgs.
+func (msgs Messages) QuickDeleteUnavailable() string {
+	return Catalog.Format(msgs.locale, "quickDeleteUnavailable", nil)
+}
+
+// QuickDeleteUnknown says "The server did not confirm the result. Deletion may still be in progress. Refresh to check."
+// in the language the app shows.
+func QuickDeleteUnknown() string { return In(i18n.Locale()).QuickDeleteUnknown() }
+
+// QuickDeleteUnknown says "The server did not confirm the result. Deletion may still be in progress. Refresh to check."
+// in the language of msgs.
+func (msgs Messages) QuickDeleteUnknown() string {
+	return Catalog.Format(msgs.locale, "quickDeleteUnknown", nil)
+}
+
+// QuickDeleteFailed says "Quick delete failed. Some items may have been deleted. {reason}"
+// in the language the app shows.
+func QuickDeleteFailed(reason string) string { return In(i18n.Locale()).QuickDeleteFailed(reason) }
+
+// QuickDeleteFailed says "Quick delete failed. Some items may have been deleted. {reason}"
+// in the language of msgs.
+func (msgs Messages) QuickDeleteFailed(reason string) string {
+	return Catalog.Format(msgs.locale, "quickDeleteFailed", map[string]any{"reason": reason})
+}
+
 // EditInEditor says "Edit"
 // in the language the app shows.
 func EditInEditor() string { return In(i18n.Locale()).EditInEditor() }
@@ -15209,6 +15329,118 @@ func (msgs Messages) Extracting(name string) string {
 	return Catalog.Format(msgs.locale, "extracting", map[string]any{"name": name})
 }
 
+// ArchivePreparing says "Preparing destination…"
+// in the language the app shows.
+func ArchivePreparing() string { return In(i18n.Locale()).ArchivePreparing() }
+
+// ArchivePreparing says "Preparing destination…"
+// in the language of msgs.
+func (msgs Messages) ArchivePreparing() string {
+	return Catalog.Format(msgs.locale, "archivePreparing", nil)
+}
+
+// ArchiveWaiting says "Waiting for the server to return a result…"
+// in the language the app shows.
+func ArchiveWaiting() string { return In(i18n.Locale()).ArchiveWaiting() }
+
+// ArchiveWaiting says "Waiting for the server to return a result…"
+// in the language of msgs.
+func (msgs Messages) ArchiveWaiting() string {
+	return Catalog.Format(msgs.locale, "archiveWaiting", nil)
+}
+
+// ArchiveElapsed says "Elapsed {duration}"
+// in the language the app shows.
+func ArchiveElapsed(duration string) string { return In(i18n.Locale()).ArchiveElapsed(duration) }
+
+// ArchiveElapsed says "Elapsed {duration}"
+// in the language of msgs.
+func (msgs Messages) ArchiveElapsed(duration string) string {
+	return Catalog.Format(msgs.locale, "archiveElapsed", map[string]any{"duration": duration})
+}
+
+// ArchiveProcessed says "Files processed: {count} · {size}"
+// in the language the app shows.
+func ArchiveProcessed(count string, size string) string {
+	return In(i18n.Locale()).ArchiveProcessed(count, size)
+}
+
+// ArchiveProcessed says "Files processed: {count} · {size}"
+// in the language of msgs.
+func (msgs Messages) ArchiveProcessed(count string, size string) string {
+	return Catalog.Format(msgs.locale, "archiveProcessed", map[string]any{"count": count, "size": size})
+}
+
+// ArchiveCurrent says "Current file: {name}"
+// in the language the app shows.
+func ArchiveCurrent(name string) string { return In(i18n.Locale()).ArchiveCurrent(name) }
+
+// ArchiveCurrent says "Current file: {name}"
+// in the language of msgs.
+func (msgs Messages) ArchiveCurrent(name string) string {
+	return Catalog.Format(msgs.locale, "archiveCurrent", map[string]any{"name": name})
+}
+
+// ArchiveCompressed says "Compression complete: {name}"
+// in the language the app shows.
+func ArchiveCompressed(name string) string { return In(i18n.Locale()).ArchiveCompressed(name) }
+
+// ArchiveCompressed says "Compression complete: {name}"
+// in the language of msgs.
+func (msgs Messages) ArchiveCompressed(name string) string {
+	return Catalog.Format(msgs.locale, "archiveCompressed", map[string]any{"name": name})
+}
+
+// ArchiveExtracted says "Extraction complete: {name}"
+// in the language the app shows.
+func ArchiveExtracted(name string) string { return In(i18n.Locale()).ArchiveExtracted(name) }
+
+// ArchiveExtracted says "Extraction complete: {name}"
+// in the language of msgs.
+func (msgs Messages) ArchiveExtracted(name string) string {
+	return Catalog.Format(msgs.locale, "archiveExtracted", map[string]any{"name": name})
+}
+
+// ArchiveCompressFailed says "Compression failed: {name}"
+// in the language the app shows.
+func ArchiveCompressFailed(name string) string { return In(i18n.Locale()).ArchiveCompressFailed(name) }
+
+// ArchiveCompressFailed says "Compression failed: {name}"
+// in the language of msgs.
+func (msgs Messages) ArchiveCompressFailed(name string) string {
+	return Catalog.Format(msgs.locale, "archiveCompressFailed", map[string]any{"name": name})
+}
+
+// ArchiveExtractFailed says "Extraction failed: {name}"
+// in the language the app shows.
+func ArchiveExtractFailed(name string) string { return In(i18n.Locale()).ArchiveExtractFailed(name) }
+
+// ArchiveExtractFailed says "Extraction failed: {name}"
+// in the language of msgs.
+func (msgs Messages) ArchiveExtractFailed(name string) string {
+	return Catalog.Format(msgs.locale, "archiveExtractFailed", map[string]any{"name": name})
+}
+
+// ArchiveCanceled says "Canceled: {name}"
+// in the language the app shows.
+func ArchiveCanceled(name string) string { return In(i18n.Locale()).ArchiveCanceled(name) }
+
+// ArchiveCanceled says "Canceled: {name}"
+// in the language of msgs.
+func (msgs Messages) ArchiveCanceled(name string) string {
+	return Catalog.Format(msgs.locale, "archiveCanceled", map[string]any{"name": name})
+}
+
+// ArchiveStopUnknown says "Stop requested for {name}. Remote outcome unconfirmed."
+// in the language the app shows.
+func ArchiveStopUnknown(name string) string { return In(i18n.Locale()).ArchiveStopUnknown(name) }
+
+// ArchiveStopUnknown says "Stop requested for {name}. Remote outcome unconfirmed."
+// in the language of msgs.
+func (msgs Messages) ArchiveStopUnknown(name string) string {
+	return Catalog.Format(msgs.locale, "archiveStopUnknown", map[string]any{"name": name})
+}
+
 // ErrNameExists says "“{name}” already exists."
 // in the language the app shows.
 func ErrNameExists(name string) string { return In(i18n.Locale()).ErrNameExists(name) }
@@ -20663,6 +20895,16 @@ func ToolPanesTabs() string { return In(i18n.Locale()).ToolPanesTabs() }
 // in the language of msgs.
 func (msgs Messages) ToolPanesTabs() string {
 	return Catalog.Format(msgs.locale, "toolPanesTabs", nil)
+}
+
+// RailResize says "Drag to resize the rail. Double-click to reset."
+// in the language the app shows.
+func RailResize() string { return In(i18n.Locale()).RailResize() }
+
+// RailResize says "Drag to resize the rail. Double-click to reset."
+// in the language of msgs.
+func (msgs Messages) RailResize() string {
+	return Catalog.Format(msgs.locale, "railResize", nil)
 }
 
 // RailSection says "Right Rail Items"
