@@ -7897,6 +7897,18 @@ func (msgs Messages) EditorNoFile() string {
 	return Catalog.Format(msgs.locale, "editorNoFile", nil)
 }
 
+// OpenInCurrentTerminal says "Open in Current Terminal"
+// in the language the app shows.
+func OpenInCurrentTerminal() string {
+	return Catalog.Say("openInCurrentTerminal", nil)
+}
+
+// OpenInCurrentTerminal says "Open in Current Terminal"
+// in the language of msgs.
+func (msgs Messages) OpenInCurrentTerminal() string {
+	return Catalog.Format(msgs.locale, "openInCurrentTerminal", nil)
+}
+
 // FollowTerminal says "Follow terminal"
 // in the language the app shows.
 func FollowTerminal() string {
@@ -7907,6 +7919,78 @@ func FollowTerminal() string {
 // in the language of msgs.
 func (msgs Messages) FollowTerminal() string {
 	return Catalog.Format(msgs.locale, "followTerminal", nil)
+}
+
+// FollowMode says "Folder following"
+// in the language the app shows.
+func FollowMode() string {
+	return Catalog.Say("followMode", nil)
+}
+
+// FollowMode says "Folder following"
+// in the language of msgs.
+func (msgs Messages) FollowMode() string {
+	return Catalog.Format(msgs.locale, "followMode", nil)
+}
+
+// FollowOff says "Off"
+// in the language the app shows.
+func FollowOff() string {
+	return Catalog.Say("followOff", nil)
+}
+
+// FollowOff says "Off"
+// in the language of msgs.
+func (msgs Messages) FollowOff() string {
+	return Catalog.Format(msgs.locale, "followOff", nil)
+}
+
+// FollowFromTerminal says "Terminal → Files"
+// in the language the app shows.
+func FollowFromTerminal() string {
+	return Catalog.Say("followFromTerminal", nil)
+}
+
+// FollowFromTerminal says "Terminal → Files"
+// in the language of msgs.
+func (msgs Messages) FollowFromTerminal() string {
+	return Catalog.Format(msgs.locale, "followFromTerminal", nil)
+}
+
+// FollowBoth says "Two-way"
+// in the language the app shows.
+func FollowBoth() string {
+	return Catalog.Say("followBoth", nil)
+}
+
+// FollowBoth says "Two-way"
+// in the language of msgs.
+func (msgs Messages) FollowBoth() string {
+	return Catalog.Format(msgs.locale, "followBoth", nil)
+}
+
+// FollowBothHint says "Changing a remote folder runs cd only if the Linux server confirms an idle shell and its input line is empty."
+// in the language the app shows.
+func FollowBothHint() string {
+	return Catalog.Say("followBothHint", nil)
+}
+
+// FollowBothHint says "Changing a remote folder runs cd only if the Linux server confirms an idle shell and its input line is empty."
+// in the language of msgs.
+func (msgs Messages) FollowBothHint() string {
+	return Catalog.Format(msgs.locale, "followBothHint", nil)
+}
+
+// FollowNeedsTerminal says "Open an SSH terminal for this host in the same tab."
+// in the language the app shows.
+func FollowNeedsTerminal() string {
+	return Catalog.Say("followNeedsTerminal", nil)
+}
+
+// FollowNeedsTerminal says "Open an SSH terminal for this host in the same tab."
+// in the language of msgs.
+func (msgs Messages) FollowNeedsTerminal() string {
+	return Catalog.Format(msgs.locale, "followNeedsTerminal", nil)
 }
 
 // FollowNoReport says "This shell doesn’t report its folder, so Files can’t follow it."
@@ -7945,13 +8029,13 @@ func (msgs Messages) CopySnippet() string {
 	return Catalog.Format(msgs.locale, "copySnippet", nil)
 }
 
-// HostCwdFollowHint says "Files panes in the terminal’s tab go to its folder whenever the shell reports one."
+// HostCwdFollowHint says "Files follows the terminal’s folder in the same tab. Choose two-way following from the arrow next to Follow termina…"
 // in the language the app shows.
 func HostCwdFollowHint() string {
 	return Catalog.Say("hostCwdFollowHint", nil)
 }
 
-// HostCwdFollowHint says "Files panes in the terminal’s tab go to its folder whenever the shell reports one."
+// HostCwdFollowHint says "Files follows the terminal’s folder in the same tab. Choose two-way following from the arrow next to Follow termina…"
 // in the language of msgs.
 func (msgs Messages) HostCwdFollowHint() string {
 	return Catalog.Format(msgs.locale, "hostCwdFollowHint", nil)
@@ -24529,16 +24613,64 @@ func (msgs Messages) LocalKeysAgentSocket() string {
 	return Catalog.Format(msgs.locale, "localKeysAgentSocket", nil)
 }
 
-// LocalKeysAgentSocketNote says "Enter an absolute path or a path starting with ~/ for new connections. Leave blank to use SSHYard’s SSH_AUTH_SOCK, …"
+// LocalKeysAgentSocketNote says "Choose or enter an SSH agent socket path for new connections. The system default uses SSHYard’s own SSH_AUTH_SOCK, …"
 // in the language the app shows.
 func LocalKeysAgentSocketNote() string {
 	return Catalog.Say("localKeysAgentSocketNote", nil)
 }
 
-// LocalKeysAgentSocketNote says "Enter an absolute path or a path starting with ~/ for new connections. Leave blank to use SSHYard’s SSH_AUTH_SOCK, …"
+// LocalKeysAgentSocketNote says "Choose or enter an SSH agent socket path for new connections. The system default uses SSHYard’s own SSH_AUTH_SOCK, …"
 // in the language of msgs.
 func (msgs Messages) LocalKeysAgentSocketNote() string {
 	return Catalog.Format(msgs.locale, "localKeysAgentSocketNote", nil)
+}
+
+// LocalKeysAgentSocketSystem says "System default (SSH_AUTH_SOCK)"
+// in the language the app shows.
+func LocalKeysAgentSocketSystem() string {
+	return Catalog.Say("localKeysAgentSocketSystem", nil)
+}
+
+// LocalKeysAgentSocketSystem says "System default (SSH_AUTH_SOCK)"
+// in the language of msgs.
+func (msgs Messages) LocalKeysAgentSocketSystem() string {
+	return Catalog.Format(msgs.locale, "localKeysAgentSocketSystem", nil)
+}
+
+// LocalKeysAgentSocketCustom says "Custom…"
+// in the language the app shows.
+func LocalKeysAgentSocketCustom() string {
+	return Catalog.Say("localKeysAgentSocketCustom", nil)
+}
+
+// LocalKeysAgentSocketCustom says "Custom…"
+// in the language of msgs.
+func (msgs Messages) LocalKeysAgentSocketCustom() string {
+	return Catalog.Format(msgs.locale, "localKeysAgentSocketCustom", nil)
+}
+
+// LocalKeysAgentSocketVariantFlatpak says "Flatpak"
+// in the language the app shows.
+func LocalKeysAgentSocketVariantFlatpak() string {
+	return Catalog.Say("localKeysAgentSocketVariantFlatpak", nil)
+}
+
+// LocalKeysAgentSocketVariantFlatpak says "Flatpak"
+// in the language of msgs.
+func (msgs Messages) LocalKeysAgentSocketVariantFlatpak() string {
+	return Catalog.Format(msgs.locale, "localKeysAgentSocketVariantFlatpak", nil)
+}
+
+// LocalKeysAgentSocketVariantAppStore says "App Store"
+// in the language the app shows.
+func LocalKeysAgentSocketVariantAppStore() string {
+	return Catalog.Say("localKeysAgentSocketVariantAppStore", nil)
+}
+
+// LocalKeysAgentSocketVariantAppStore says "App Store"
+// in the language of msgs.
+func (msgs Messages) LocalKeysAgentSocketVariantAppStore() string {
+	return Catalog.Format(msgs.locale, "localKeysAgentSocketVariantAppStore", nil)
 }
 
 // LocalKeysAgentSocketInvalid says "Enter an absolute path or a path starting with ~/."
@@ -31739,6 +31871,114 @@ func ExternalEditsEmpty() string {
 // in the language of msgs.
 func (msgs Messages) ExternalEditsEmpty() string {
 	return Catalog.Format(msgs.locale, "externalEditsEmpty", nil)
+}
+
+// ExtSyncedCount says "Synced ({count})"
+// in the language the app shows.
+func ExtSyncedCount(count string) string {
+	return Catalog.Say("extSyncedCount", map[string]any{"count": count})
+}
+
+// ExtSyncedCount says "Synced ({count})"
+// in the language of msgs.
+func (msgs Messages) ExtSyncedCount(count string) string {
+	return Catalog.Format(msgs.locale, "extSyncedCount", map[string]any{"count": count})
+}
+
+// ExtShowSynced says "Show synced files"
+// in the language the app shows.
+func ExtShowSynced() string {
+	return Catalog.Say("extShowSynced", nil)
+}
+
+// ExtShowSynced says "Show synced files"
+// in the language of msgs.
+func (msgs Messages) ExtShowSynced() string {
+	return Catalog.Format(msgs.locale, "extShowSynced", nil)
+}
+
+// ExtHideSynced says "Hide synced files"
+// in the language the app shows.
+func ExtHideSynced() string {
+	return Catalog.Say("extHideSynced", nil)
+}
+
+// ExtHideSynced says "Hide synced files"
+// in the language of msgs.
+func (msgs Messages) ExtHideSynced() string {
+	return Catalog.Format(msgs.locale, "extHideSynced", nil)
+}
+
+// ExtStateSkipped says "Upload skipped"
+// in the language the app shows.
+func ExtStateSkipped() string {
+	return Catalog.Say("extStateSkipped", nil)
+}
+
+// ExtStateSkipped says "Upload skipped"
+// in the language of msgs.
+func (msgs Messages) ExtStateSkipped() string {
+	return Catalog.Format(msgs.locale, "extStateSkipped", nil)
+}
+
+// ExtStopSynced says "Stop Tracking Synced Files"
+// in the language the app shows.
+func ExtStopSynced() string {
+	return Catalog.Say("extStopSynced", nil)
+}
+
+// ExtStopSynced says "Stop Tracking Synced Files"
+// in the language of msgs.
+func (msgs Messages) ExtStopSynced() string {
+	return Catalog.Format(msgs.locale, "extStopSynced", nil)
+}
+
+// ExtStopSyncedTitle says "Stop tracking synced files ({count})?"
+// in the language the app shows.
+func ExtStopSyncedTitle(count string) string {
+	return Catalog.Say("extStopSyncedTitle", map[string]any{"count": count})
+}
+
+// ExtStopSyncedTitle says "Stop tracking synced files ({count})?"
+// in the language of msgs.
+func (msgs Messages) ExtStopSyncedTitle(count string) string {
+	return Catalog.Format(msgs.locale, "extStopSyncedTitle", map[string]any{"count": count})
+}
+
+// ExtStopSyncedMessage says "Close these files in your editor first. SSHYard will delete their local copies and stop uploading future saves. Files…"
+// in the language the app shows.
+func ExtStopSyncedMessage() string {
+	return Catalog.Say("extStopSyncedMessage", nil)
+}
+
+// ExtStopSyncedMessage says "Close these files in your editor first. SSHYard will delete their local copies and stop uploading future saves. Files…"
+// in the language of msgs.
+func (msgs Messages) ExtStopSyncedMessage() string {
+	return Catalog.Format(msgs.locale, "extStopSyncedMessage", nil)
+}
+
+// ExtStopSyncedResult says "Stopped tracking {stopped}, skipped {skipped}"
+// in the language the app shows.
+func ExtStopSyncedResult(stopped string, skipped string) string {
+	return Catalog.Say("extStopSyncedResult", map[string]any{"stopped": stopped, "skipped": skipped})
+}
+
+// ExtStopSyncedResult says "Stopped tracking {stopped}, skipped {skipped}"
+// in the language of msgs.
+func (msgs Messages) ExtStopSyncedResult(stopped string, skipped string) string {
+	return Catalog.Format(msgs.locale, "extStopSyncedResult", map[string]any{"stopped": stopped, "skipped": skipped})
+}
+
+// ExtStopFailed says "Could not stop tracking “{name}”. {detail}"
+// in the language the app shows.
+func ExtStopFailed(name string, detail string) string {
+	return Catalog.Say("extStopFailed", map[string]any{"name": name, "detail": detail})
+}
+
+// ExtStopFailed says "Could not stop tracking “{name}”. {detail}"
+// in the language of msgs.
+func (msgs Messages) ExtStopFailed(name string, detail string) string {
+	return Catalog.Format(msgs.locale, "extStopFailed", map[string]any{"name": name, "detail": detail})
 }
 
 // ExtStateOpening says "Opening…"

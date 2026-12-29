@@ -7,12 +7,44 @@ import (
 	"errors"
 	"io"
 	"net"
+	"slices"
 	"testing"
 	"time"
 
 	"golang.org/x/crypto/ssh"
 	"golang.org/x/crypto/ssh/agent"
 )
+
+// TestAgentSocketPresets checks the built-in agents for every platform.
+func TestAgentSocketPresets(t *testing.T) {
+	want := map[string][]AgentSocketPreset{
+		"darwin": {
+			{AgentSocket1Password, "~/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"},
+			{AgentSocketBitwarden, "~/.bitwarden-ssh-agent.sock"},
+			{AgentSocketBitwardenAppStore, "~/Library/Containers/com.bitwarden.desktop/Data/.bitwarden-ssh-agent.sock"},
+		},
+		"linux": {
+			{AgentSocket1Password, "~/.1password/agent.sock"},
+			{AgentSocketBitwarden, "~/.bitwarden-ssh-agent.sock"},
+			{AgentSocketBitwardenFlatpak, "~/.var/app/com.bitwarden.desktop/data/.bitwarden-ssh-agent.sock"},
+		},
+	}
+	for goos, presets := range want {
+		if got := agentSocketPresets(goos); !slices.Equal(got, presets) {
+			t.Fatalf("%s: %+v, want %+v", goos, got, presets)
+		}
+		seen := map[string]bool{}
+		for _, p := range presets {
+			if p.ID == "" || seen[p.ID] {
+				t.Fatalf("%s: bad or repeated preset %+v", goos, p)
+			}
+			seen[p.ID] = true
+		}
+	}
+	if got := agentSocketPresets("windows"); len(got) != 0 {
+		t.Fatalf("windows presets: %+v", got)
+	}
+}
 
 // silentAgent is an agent that takes the connection and never answers.
 func silentAgent(t *testing.T) {

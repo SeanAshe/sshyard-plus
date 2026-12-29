@@ -52,8 +52,28 @@ func cwdBody(tag string) string { return shellBody(tag, `readlink "$d/cwd"; exit
 // ($6) with its own process group ($3). It exits 1 when it cannot tell,
 // and holds no single quote or newline.
 func idleBody(tag string) string {
+	return foregroundBody(tag, "echo idle")
+}
+
+// foregroundBody runs idle only when the shell itself owns the foreground.
+func foregroundBody(tag, idle string) string {
 	return matchShell(tag, `c=$(cat "$d/comm" 2>/dev/null); [ "x${c#tmux}" != "x$c" ] && continue; `,
-		`set -- $(sed "s/.*) //" "$d/stat" 2>/dev/null); [ -n "$6" ] || exit 1; [ "$6" = "$3" ] && echo idle || echo busy; exit 0`)
+		`set -- $(sed "s/.*) //" "$d/stat" 2>/dev/null); [ -n "$6" ] || exit 1; if [ "$6" = "$3" ]; then `+idle+`; else echo busy; fi; exit $?`)
+}
+
+// ProbeIdleShell returns the executable of the idle shell itself. A login
+// shell name from the environment could still name a process it replaced.
+func (s *Session) ProbeIdleShell(ctx context.Context) (string, error) {
+	out, found, err := s.probeShell(ctx, func(tag string) string {
+		return foregroundBody(tag, `readlink "$d/exe"`)
+	})
+	if err != nil {
+		return "", err
+	}
+	if !found || !path.IsAbs(out) || strings.ContainsAny(out, "\n\r") {
+		return "", ErrNoShellIdle
+	}
+	return out, nil
 }
 
 // shellBody finds the shell as cwdBody does and runs then with d its

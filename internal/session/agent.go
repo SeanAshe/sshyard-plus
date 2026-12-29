@@ -37,6 +37,49 @@ func ValidAgentSocket(path string) bool {
 	return path == "" || (filepath.IsAbs(path) && !strings.ContainsAny(path, "\x00\r\n"))
 }
 
+// AgentSocketPreset is a built-in SSH agent socket of a platform that
+// SSHYard can be pointed at without typing its path.
+type AgentSocketPreset struct {
+	ID   string
+	Path string
+}
+
+// The built-in agent presets, named by the program that serves the socket.
+const (
+	AgentSocket1Password         = "1password"
+	AgentSocketBitwarden         = "bitwarden"
+	AgentSocketBitwardenFlatpak  = "bitwarden-flatpak"
+	AgentSocketBitwardenAppStore = "bitwarden-appstore"
+)
+
+var (
+	darwinAgentSockets = []AgentSocketPreset{
+		{AgentSocket1Password, "~/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"},
+		{AgentSocketBitwarden, "~/.bitwarden-ssh-agent.sock"},
+		{AgentSocketBitwardenAppStore, "~/Library/Containers/com.bitwarden.desktop/Data/.bitwarden-ssh-agent.sock"},
+	}
+	linuxAgentSockets = []AgentSocketPreset{
+		{AgentSocket1Password, "~/.1password/agent.sock"},
+		{AgentSocketBitwarden, "~/.bitwarden-ssh-agent.sock"},
+		{AgentSocketBitwardenFlatpak, "~/.var/app/com.bitwarden.desktop/data/.bitwarden-ssh-agent.sock"},
+	}
+)
+
+// AgentSocketPresets lists the built-in agent sockets of this platform,
+// besides the system default (the empty path). Each path keeps the ~/
+// prefix the setting accepts. The slice is shared and must not be changed.
+func AgentSocketPresets() []AgentSocketPreset { return agentSocketPresets(runtime.GOOS) }
+
+func agentSocketPresets(goos string) []AgentSocketPreset {
+	switch goos {
+	case "darwin":
+		return darwinAgentSockets
+	case "linux":
+		return linuxAgentSockets
+	}
+	return nil
+}
+
 // DialAgent connects to the system's SSH agent; a var for tests.
 var DialAgent = dialAgent
 

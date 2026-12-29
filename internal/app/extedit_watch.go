@@ -219,7 +219,11 @@ func (a *App) externalPolled(cn *conn, poll extPoll, now time.Time, sample extSa
 
 // Observe the same save twice before offering or starting an upload.
 func (ed *extEdit) observeCopy(now time.Time, sample extSample) bool {
-	if !sameCopyMetadata(ed.observed.info, sample.info) || ed.observed.sum != sample.sum || ed.noticed.IsZero() {
+	changed := !sameCopyMetadata(ed.observed.info, sample.info) || ed.observed.sum != sample.sum
+	if changed {
+		ed.epoch++
+	}
+	if changed || ed.noticed.IsZero() {
 		ed.observed, ed.noticed = sample, now
 		ed.ask = false
 	}
@@ -244,20 +248,27 @@ func (ed *extEdit) observeCopy(now time.Time, sample extSample) bool {
 func (fs *filesState) extUnsynced() []*extEdit {
 	var edits []*extEdit
 	for _, ed := range fs.edits {
-		switch ed.state {
-		case extChanged, extUploading, extConflict, extFailed:
+		if ed.unsynced() {
 			edits = append(edits, ed)
-		case extWatching:
-			if ed.copyMayBeUnsynced() {
-				edits = append(edits, ed)
-			}
 		}
 	}
 	return edits
 }
 
+// unsynced is the existing pane-close check. An explicit skip settles a
+// save for that prompt, even though it isn't safe to batch-delete its copy.
+func (ed *extEdit) unsynced() bool {
+	switch ed.state {
+	case extChanged, extUploading, extConflict, extFailed:
+		return true
+	case extWatching:
+		return ed.copyMayBeUnsynced()
+	}
+	return false
+}
+
 func (ed *extEdit) copyMayBeUnsynced() bool {
-	if ed.observed.sum != ed.baseline.sum {
+	if ed.observed.info == nil || ed.observed.sum != ed.baseline.sum {
 		return true
 	}
 	info, err := os.Lstat(ed.local)

@@ -929,7 +929,15 @@ func (a *App) Store() *assets.Store { return a.store }
 func (a *App) Keychain() (*keychain.Keychain, bool) { return a.kc, a.keychainOK }
 
 // ApplySettings applies and saves settings.
-func (a *App) ApplySettings(s settings.Settings) error {
+func (a *App) ApplySettings(s settings.Settings) (err error) {
+	// A preset is an immediate choice. Only custom edits can stay pending.
+	if e := &a.socketEditor; e.dirty && e.preset != agentSocketCustom && e.input == s.AgentSocket {
+		defer func() {
+			if err != nil {
+				a.resetAgentSocketEditor(a.settings.AgentSocket)
+			}
+		}()
+	}
 	if !a.ready() {
 		return keychain.ErrLocked
 	}

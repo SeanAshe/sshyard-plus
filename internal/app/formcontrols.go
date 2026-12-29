@@ -65,7 +65,17 @@ func formSelectOrNew(selected *string, options func() []string, more string, ope
 // formSelectContent is a select of the options, each drawn by content. A
 // change by the user runs the element's OnChange.
 func formSelectContent(selected *string, options func() []string, content func(string)) ui.Element {
+	return formSelectContentNamed(selected, options, nil, content)
+}
+
+// formSelectContentNamed is formSelectContent whose options have a label
+// for assistive technology and type-ahead apart from their value; a nil
+// label names each option by its value.
+func formSelectContentNamed(selected *string, options func() []string, label func(string) string, content func(string)) ui.Element {
 	tok := currentTokens()
+	if label == nil {
+		label = func(option string) string { return option }
+	}
 	sig, sync := live.Edit(&changes, selected)
 	sel := ui.SelectBase(sig)
 	sel.Trigger.OnChange(sync)
@@ -78,7 +88,7 @@ func formSelectContent(selected *string, options func() []string, content func(s
 		gutterScroll(ui.ScrollView().Style(style.MaxHeight(menuHeight))).Children(func() {
 			ui.Column().Style(style.Width(style.Fill)).Children(func() {
 				each(options, func(o string) string { return o }, func(option string) {
-					sel.Item(option).Label(option).Style(optionStyle(tok), style.Checked(style.Background(tok.Fill)), style.Focused(style.Background(tok.Press))).
+					sel.Item(option).Label(label(option)).Style(optionStyle(tok), style.Checked(style.Background(tok.Fill)), style.Focused(style.Background(tok.Press))).
 						Children(func() { content(option) })
 				})
 			})

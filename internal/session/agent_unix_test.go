@@ -16,6 +16,17 @@ import (
 	"golang.org/x/crypto/ssh/agent"
 )
 
+// Path validation uses the host's filepath.IsAbs semantics.
+func TestAgentSocketPresetPaths(t *testing.T) {
+	for _, goos := range []string{"darwin", "linux"} {
+		for _, p := range agentSocketPresets(goos) {
+			if !ValidAgentSocket(strings.Replace(p.Path, "~/", "/home/demo/", 1)) {
+				t.Fatalf("%s: %s is not a valid socket path", goos, p.Path)
+			}
+		}
+	}
+}
+
 func testAgentSocket(t *testing.T, withKey bool) string {
 	t.Helper()
 	dir, err := os.MkdirTemp("", "sy")

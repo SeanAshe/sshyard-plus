@@ -269,6 +269,7 @@ func (a *App) matchEntries(cn *conn, remote bool, mt sftpsvc.Match, m locales.Me
 	if e.IsDir {
 		out = append(out, menuEntry{Icon: icons.OpenFile, Label: m.OpenFolder(), Do: func() { a.openMatch(cn, remote, mt) }})
 		if remote && hasPaths(cn) {
+			out = append(out, a.folderTerminalEntries(cn, p, m)...)
 			out = append(out, a.pathEntry(cn, p, m))
 		}
 	}

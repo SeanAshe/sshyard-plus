@@ -129,6 +129,7 @@ func (a *App) fileEntries(cn *conn, remote bool, m locales.Messages) []menuEntry
 		case e.IsDir:
 			out = append(out, menuEntry{Icon: icons.OpenFile, Label: m.OpenFolder(), Do: func() { a.goTo(cn, remote, p) }})
 			if remote && hasPaths(cn) {
+				out = append(out, a.folderTerminalEntries(cn, p, m)...)
 				out = append(out, a.pathEntry(cn, p, m))
 			}
 		case isImage(e):
@@ -175,6 +176,9 @@ func (a *App) fileEntries(cn *conn, remote bool, m locales.Messages) []menuEntry
 		out = append(out, menuSep,
 			menuEntry{Icon: icons.Delete, Label: m.DeleteItem(), Mods: deleteMods, Key: deleteKey, Danger: true, Do: func() { a.askDelete(cn, remote, es) }},
 			menuSep)
+	}
+	if remote && len(out) == 0 {
+		out = append(out, a.folderTerminalEntries(cn, sd.dir, m)...)
 	}
 	return append(out, a.folderEntries(cn, remote, m)...)
 }

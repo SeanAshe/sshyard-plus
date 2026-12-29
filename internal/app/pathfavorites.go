@@ -102,7 +102,7 @@ func (a *App) goPathFavorite(cn *conn, p string) {
 		return
 	}
 	if cn.fs == nil {
-		a.cdTerminal(cn, p)
+		a.cdTerminal(cn, p, nil)
 		return
 	}
 	s := &cn.fs.remote
@@ -148,7 +148,7 @@ const cdProbeTimeout = 3 * time.Second
 
 // cdTerminal changes the shell of the terminal cn to the folder p, as
 // cdMoveFor allows once the server told what the shell does.
-func (a *App) cdTerminal(cn *conn, p string) {
+func (a *App) cdTerminal(cn *conn, p string, valid func() bool) {
 	if err := inputReady(cn); err != nil {
 		a.snippetSendResult(err)
 		return
@@ -158,7 +158,7 @@ func (a *App) cdTerminal(cn *conn, p string) {
 		return
 	}
 	cn.changingDir = true
-	connects := cn.s.Status().Connects
+	connects, input := cn.s.Status().Connects, cn.s.LastInput()
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), cdProbeTimeout)
 		idle, err := a.probeCmdIdle(ctx, cn)
@@ -166,6 +166,9 @@ func (a *App) cdTerminal(cn *conn, p string) {
 		a.post(func() {
 			cn.changingDir = false
 			if a.conns[cn.id] != cn || cn.s.Status().Connects != connects {
+				return
+			}
+			if valid != nil && (!valid() || cn.s.LastInput() != input) {
 				return
 			}
 			a.typeCd(cn, p, cdMoveFor(idle, err == nil, cn.tv.suggest.lineState(cn.s.Term)))

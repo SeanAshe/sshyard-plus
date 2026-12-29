@@ -190,3 +190,45 @@ func (w *serializedInput) answer(p []byte) {
 		w.WriteCloser.Write(p)
 	}()
 }
+
+// PromptInput identifies the input stream and what the terminal showed
+// before a background check. It is invalidated by any input or output.
+type PromptInput struct {
+	in                       *serializedInput
+	generation, enters, idle uint64
+	lastInput                time.Time
+}
+
+func (s *Session) PromptInput() PromptInput {
+	gen := s.Term.Generation()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.status.State != Connected || s.TakenOver() || s.closed {
+		return PromptInput{}
+	}
+	return PromptInput{s.stdin, gen, s.Enters(), s.idleCount, s.LastInput()}
+}
+
+// SendAtPrompt reserves the writer before rechecking the prompt, so a
+// keystroke cannot slip between the check and the write. It never queues
+// behind other input. Only a started write calls done, off the UI thread.
+func (s *Session) SendAtPrompt(before PromptInput, payload []byte, done func(error)) bool {
+	w := before.in
+	if w == nil || !w.mu.TryLock() {
+		return false
+	}
+	if before != s.PromptInput() {
+		w.mu.Unlock()
+		return false
+	}
+	w.entered(payload, false)
+	go func() {
+		n, err := w.WriteCloser.Write(payload)
+		w.mu.Unlock()
+		if n != len(payload) && err == nil {
+			err = io.ErrShortWrite
+		}
+		done(err)
+	}()
+	return true
+}

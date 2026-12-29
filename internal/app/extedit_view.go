@@ -1,10 +1,10 @@
 package app
 
 import (
-	"github.com/Licoy/sshyard/internal/fileicons"
 	"strconv"
 	"strings"
 
+	"github.com/Licoy/sshyard/internal/fileicons"
 	"github.com/Licoy/sshyard/internal/icons"
 	"github.com/Licoy/sshyard/internal/settings"
 	"github.com/Licoy/sshyard/internal/sftpsvc"
@@ -19,6 +19,9 @@ import (
 // they change, and the one whose tracking is to stop.
 type extView struct {
 	open       bool
+	showSynced bool
+	batch      *extStopBatch
+	stopping   bool
 	prompt     *extEdit
 	promptOpen bool
 	hushed     map[*extEdit]extHush
@@ -67,19 +70,6 @@ func (a *App) hiddenEntry(remote bool, m locales.Messages) menuEntry {
 	return a.bound(actToggleHidden, menuEntry{Icon: icons.ShowHidden, Label: hiddenLabel(m, remote), Checked: a.showsHidden(remote), Do: func() { a.toggleHidden(remote) }})
 }
 
-// extEditsAction is the header's button for the pane's external edits,
-// with how many there are; red while one needs a hand.
-func (a *App) extEditsAction(cn *conn, m locales.Messages) barAction {
-	fs := cn.fs
-	b := IconButton{Icon: icons.ExternalEdit, Label: m.ExternalEdits(), Active: fs.extView.open, Size: Tiny, Badge: strconv.Itoa(len(fs.edits))}
-	for _, ed := range fs.edits {
-		if ed.state == extConflict || ed.state == extFailed {
-			b.BadgeDanger = true
-		}
-	}
-	return barAction{Key: "extedits", Button: b, Do: func() { fs.extView.open = true }}
-}
-
 // extStateText is what an edit's row says of it, and its color.
 func extStateText(m locales.Messages, tok theme.Tokens, ed *extEdit) (string, s.Color) {
 	switch ed.state {
@@ -94,6 +84,14 @@ func extStateText(m locales.Messages, tok theme.Tokens, ed *extEdit) (string, s.
 	case extFailed:
 		return m.ExtStateFailed(), tok.Danger
 	}
+	switch {
+	case ed.launching:
+		return m.ExtStateOpening(), tok.TextMuted
+	case ed.skippedUpload():
+		return m.ExtStateSkipped(), tok.TextMuted
+	case !ed.synced():
+		return m.ExtStateChanged(), tok.Warning
+	}
 	return m.ExtStateWatching(), tok.Success
 }
 
@@ -102,6 +100,7 @@ func (a *App) extViews(cn *conn, tok theme.Tokens, m locales.Messages) {
 	a.extEditsSheet(cn, tok, m)
 	a.extPromptView(cn, m)
 	a.extStopView(cn, m)
+	a.extBatchView(cn, m)
 	a.extCloseView(cn, m)
 }
 
@@ -129,11 +128,7 @@ func (a *App) extEditsSheet(cn *conn, tok theme.Tokens, m locales.Messages) {
 							})
 						}, func() {
 							ui.ScrollView().Key("extscroll").Style(s.Grow(1), s.Width(s.Fill)).Children(func() {
-								ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
-									rows(func() []*extEdit { return fs.edits }, func(i int, ed *extEdit) {
-										a.extEditRow(cn, tok, m, i, ed)
-									})
-								})
+								a.extEditList(cn, tok, m)
 							})
 						})
 					})
@@ -164,7 +159,7 @@ func (a *App) extEditRow(cn *conn, tok theme.Tokens, m locales.Messages, i int, 
 			text := func() string { v, _ := extStateText(m, tok, ed); return v }
 			col := func() s.Color { _, v := extStateText(m, tok, ed); return v }
 			ui.Row().Style(s.NoShrink(true), s.Gap(6), s.Align(s.Center)).Children(func() {
-				show(func() bool { return ed.state == extOpening || ed.state == extUploading }, func() {
+				show(func() bool { return ed.state == extOpening || ed.state == extUploading || ed.launching }, func() {
 					ui.Spinner().Style(s.Width(12), s.Height(12))
 				})
 				lbl := ui.Text(val(text)).Style(s.FontSize(theme.Caption), s.SingleLine(true), s.Dynamic(val(func() s.Attr { return s.TextColor(col()) })))
@@ -176,7 +171,7 @@ func (a *App) extEditRow(cn *conn, tok theme.Tokens, m locales.Messages, i int, 
 				}))
 			})
 			ui.Row().Style(s.NoShrink(true), s.Gap(2)).Children(func() {
-				canUpload := func() bool { return ed.state == extChanged || ed.state == extFailed }
+				canUpload := func() bool { return ed.state == extChanged || ed.state == extFailed || ed.skippedUpload() }
 				liveIconButton(func() IconButton {
 					return IconButton{Icon: icons.Upload, Label: m.ExtUploadNow(name()), Size: Small, Disabled: !canUpload()}
 				}, func() {
@@ -210,11 +205,9 @@ func (a *App) extEditRow(cn *conn, tok theme.Tokens, m locales.Messages, i int, 
 // askExtStop stops tracking an edit, after asking when its copy holds
 // changes the server does not have.
 func (a *App) askExtStop(cn *conn, ed *extEdit) {
-	for _, u := range cn.fs.extUnsynced() {
-		if u == ed {
-			cn.fs.extView.stop, cn.fs.extView.stopOpen = ed, true
-			return
-		}
+	if ed.skippedUpload() || ed.unsynced() {
+		cn.fs.extView.stop, cn.fs.extView.stopOpen = ed, true
+		return
 	}
 	a.extStop(cn, ed)
 }

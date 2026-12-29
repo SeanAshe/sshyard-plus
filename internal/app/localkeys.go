@@ -138,12 +138,107 @@ func (a *App) agentPath(input string) string {
 	return input
 }
 
+// The agent socket select's choices besides the built-in presets.
+const (
+	// agentSocketSystem is the system default: an empty setting.
+	agentSocketSystem = ""
+	// agentSocketCustom edits the path by hand.
+	agentSocketCustom = "custom"
+)
+
+// agentSocketPresetPath is the path of the preset id, "" if none.
+func agentSocketPresetPath(id string) string {
+	for _, p := range session.AgentSocketPresets() {
+		if p.ID == id {
+			return p.Path
+		}
+	}
+	return ""
+}
+
+// agentSocketPresetOf is the select choice for path: the system default
+// for "", the preset whose socket the path names once ~/ is expanded,
+// else custom.
+func (a *App) agentSocketPresetOf(path string) string {
+	if path == "" {
+		return agentSocketSystem
+	}
+	expanded := a.agentPath(path)
+	if !session.ValidAgentSocket(expanded) {
+		return agentSocketCustom
+	}
+	for _, p := range session.AgentSocketPresets() {
+		if a.agentPath(p.Path) == expanded {
+			return p.ID
+		}
+	}
+	return agentSocketCustom
+}
+
+// agentSocketName is the label of the select choice id.
+func agentSocketName(m locales.Messages, id string) string {
+	switch id {
+	case agentSocketSystem:
+		return m.LocalKeysAgentSocketSystem()
+	case agentSocketCustom:
+		return m.LocalKeysAgentSocketCustom()
+	case session.AgentSocket1Password:
+		return "1Password"
+	case session.AgentSocketBitwarden:
+		return "Bitwarden"
+	case session.AgentSocketBitwardenFlatpak:
+		return "Bitwarden (" + m.LocalKeysAgentSocketVariantFlatpak() + ")"
+	case session.AgentSocketBitwardenAppStore:
+		return "Bitwarden (" + m.LocalKeysAgentSocketVariantAppStore() + ")"
+	}
+	return id
+}
+
+// chooseAgentSocket applies the select's choice: the system default and
+// a built-in socket apply at once to new connections; custom only opens
+// the path field, which settles as before.
+func (a *App) chooseAgentSocket(s *settings.Settings, changed func()) {
+	e := &a.socketEditor
+	if e.preset == agentSocketCustom {
+		return
+	}
+	path := ""
+	if e.preset != agentSocketSystem {
+		path = agentSocketPresetPath(e.preset)
+		if path == "" || !session.ValidAgentSocket(a.agentPath(path)) {
+			a.resetAgentSocketEditor(s.AgentSocket)
+			a.toast(func(m locales.Messages) ui.Toast {
+				return ui.Toast{Title: m.LocalKeysAgentSocketInvalid(), Type: "error"}
+			})
+			return
+		}
+	}
+	e.focused = false
+	e.input, e.dirty = path, true
+	if a.saveAgentSocket(s) {
+		changed()
+	}
+}
+
+func (a *App) resetAgentSocketEditor(path string) {
+	e := &a.socketEditor
+	e.input, e.dirty = path, false
+	e.preset = a.agentSocketPresetOf(path)
+}
+
 func (a *App) syncAgentSocket() {
 	if !session.AgentSocketSupported {
 		return
 	}
 	if e := &a.socketEditor; !e.dirty || e.input == a.settings.AgentSocket {
-		e.input, e.dirty = a.settings.AgentSocket, false
+		if e.input != a.settings.AgentSocket {
+			// A change from outside the editor (a restore, another
+			// window) shows the new value; the editor's own save
+			// keeps its choice, so custom stays custom.
+			a.resetAgentSocketEditor(a.settings.AgentSocket)
+		} else {
+			e.dirty = false
+		}
 	}
 	path := a.agentPath(a.settings.AgentSocket)
 	a.mu.Lock()
@@ -161,6 +256,10 @@ func (a *App) agentConnection(base string) (string, string) {
 }
 
 type agentSocketEditor struct {
+	// preset is the select's choice: agentSocketSystem, a
+	// session.AgentSocketPreset ID or agentSocketCustom. It is not
+	// stored; settings.AgentSocket stays the only truth.
+	preset         string
 	input          string
 	dirty, focused bool
 }
@@ -199,16 +298,34 @@ func (a *App) agentSocketField(g *settingsGroup, m locales.Messages, s *settings
 	e := &a.socketEditor
 	g.row(m.LocalKeysAgentSocket(), m.LocalKeysAgentSocketNote(), func() {
 		ui.Column().Style(style.Width(theme.Space(64)), style.Gap(theme.Space(1))).Children(func() {
-			in := formTextInput(&e.input)
-			settled(in, func() {
-				if a.saveAgentSocket(s) {
-					changed()
+			options := func() []string {
+				opts := []string{agentSocketSystem}
+				for _, p := range session.AgentSocketPresets() {
+					opts = append(opts, p.ID)
 				}
-			}, func() bool { return e.dirty }, func() { e.input, e.dirty = s.AgentSocket, false })
-			in.Label(m.LocalKeysAgentSocket()).Style(style.Width(style.Fill)).OnChange(func() { e.dirty = true })
-			ui.Watch(func() bool { return in.Focused() }, func(on, _ bool) { e.focused = on })
-			show(func() bool { return !session.ValidAgentSocket(a.agentPath(e.input)) }, func() {
-				ui.Text(m.LocalKeysAgentSocketInvalid()).Style(style.FontSize(theme.Caption), style.TextColor(g.tok.Danger))
+				return append(opts, agentSocketCustom)
+			}
+			named := func(id string) string { return agentSocketName(m, id) }
+			formSelectContentNamed(&e.preset, options, named, func(id string) {
+				selectText(named(id))
+			}).Label(m.LocalKeysAgentSocket()).Style(style.Width(style.Fill)).OnChange(func() {
+				a.chooseAgentSocket(s, changed)
+			})
+			show(func() bool { return e.preset == agentSocketCustom }, func() {
+				in := formTextInput(&e.input)
+				settled(in, func() {
+					if a.saveAgentSocket(s) {
+						changed()
+					}
+				}, func() bool { return e.dirty }, func() { e.input, e.dirty = s.AgentSocket, false })
+				in.Label(m.LocalKeysAgentSocket()).Style(style.Width(style.Fill)).OnChange(func() { e.dirty = true })
+				ui.Watch(func() bool { return in.Focused() }, func(on, _ bool) { e.focused = on })
+				show(func() bool { return !session.ValidAgentSocket(a.agentPath(e.input)) }, func() {
+					ui.Text(m.LocalKeysAgentSocketInvalid()).Style(style.FontSize(theme.Caption), style.TextColor(g.tok.Danger))
+				})
+			})
+			show(func() bool { return e.preset != agentSocketSystem && e.preset != agentSocketCustom }, func() {
+				ui.Text(val(func() string { return a.agentPath(agentSocketPresetPath(e.preset)) })).Style(style.FontSize(theme.Caption), style.TextColor(g.tok.TextMuted))
 			})
 		})
 	})

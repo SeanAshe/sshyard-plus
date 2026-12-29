@@ -239,6 +239,7 @@ func (a *App) externalOpened(cn *conn, ed *extEdit, data []byte, ver sftpsvc.Ver
 
 func (a *App) launchExternalCopy(cn *conn, ed *extEdit, launch func() error, first bool) {
 	ed.launching = true
+	ed.epoch++
 	go func() {
 		if ed.ctx.Err() != nil {
 			return
@@ -267,11 +268,10 @@ func (a *App) extReveal(cn *conn, ed *extEdit) {
 	a.launchExternal(cn, ed.name, filepath.Dir(ed.local), extHow{system: true})
 }
 
-func (a *App) extStop(cn *conn, ed *extEdit) {
-	fs := cn.fs
+func (fs *filesState) untrackExternalEdit(ed *extEdit) bool {
 	i := slices.Index(fs.edits, ed)
 	if i == -1 {
-		return
+		return false
 	}
 	ed.cancel()
 	// A new slice: the list stops an edit while ranging over the old one,
@@ -279,6 +279,13 @@ func (a *App) extStop(cn *conn, ed *extEdit) {
 	fs.edits = slices.Delete(slices.Clone(fs.edits), i, i+1)
 	if len(fs.edits) == 0 {
 		fs.stopExternalEdits()
+	}
+	return true
+}
+
+func (a *App) extStop(cn *conn, ed *extEdit) {
+	if !cn.fs.untrackExternalEdit(ed) {
+		return
 	}
 	if err := os.RemoveAll(filepath.Dir(ed.local)); err != nil {
 		a.openFailed(cn, ed.name, err)

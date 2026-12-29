@@ -389,6 +389,10 @@ type filesState struct {
 	// followed is the directory it last went to for it
 	noFollow bool
 	followed string
+	// twoWay is explicitly bound for this connection only. Before the
+	// next terminal input, reports can still be echoes of earlier cds.
+	twoWay *folderTerminal
+	echoes []folderEcho
 	// noReportHidden hides the line saying the terminal followed does not
 	// report its directory, snippetOpen is its sheet with the snippet.
 	// slowHidden hides the line saying it would follow faster if the
@@ -678,6 +682,12 @@ var listUnfinished = (*sftpsvc.Client).ListUnfinished
 // for last shows. Listing the folder shown again, as after a change in
 // it, forgets what was remembered of the folders under it.
 func (a *App) listRemote(s *remoteSide, dir string) {
+	a.listRemoteThen(s, dir, nil)
+}
+
+// Only a fresh, successful server listing can complete a user navigation.
+// The cached preview, a refresh and a listing superseded since cannot.
+func (a *App) listRemoteThen(s *remoteSide, dir string, listed func()) {
 	c := s.client
 	if c == nil {
 		return
@@ -720,6 +730,9 @@ func (a *App) listRemote(s *remoteSide, dir string) {
 			s.remember(dirListing{dir: dir, entries: es, unfinished: un})
 			s.unfinished = un
 			s.show(dir, es)
+			if listed != nil {
+				listed()
+			}
 		})
 	}()
 }
@@ -825,10 +838,10 @@ func (a *App) showLocal(l *localSide, dir string) {
 	l.show(dir, es)
 }
 
-// goTo lists the folder dir on a side.
+// goTo is a user navigation. Refreshes and terminal reports use listRemote.
 func (a *App) goTo(cn *conn, remote bool, dir string) {
 	if remote {
-		a.listRemote(&cn.fs.remote, dir)
+		a.listRemoteThen(&cn.fs.remote, dir, a.followNavigation(cn, dir))
 	} else {
 		a.listLocal(&cn.fs.local, dir)
 	}
@@ -846,7 +859,7 @@ func (a *App) listAgain(cn *conn, remote bool) {
 		a.ensureSFTP(cn)
 		return
 	}
-	a.goTo(cn, true, cn.fs.remote.dir)
+	a.listRemote(&cn.fs.remote, cn.fs.remote.dir)
 }
 
 // Upload copies local files and folders into the remote folder dir,
@@ -1649,7 +1662,7 @@ func (a *App) filesBody(t *layout.Tab, n *layout.Node, cn *conn, width func() fl
 				acts = append(acts,
 					barAction{Key: "rup", Button: IconButton{Icon: icons.GoUp, Label: m.RemoteUp(), Disabled: off, Size: Tiny}, Do: func() {
 						if s.dir != "" {
-							a.listRemote(s, sftpsvc.RemoteParent(s.dir))
+							a.goTo(cn, true, sftpsvc.RemoteParent(s.dir))
 						}
 					}},
 					barAction{Key: "rrefresh", Button: IconButton{Icon: icons.Refresh, Label: m.RemoteRefresh(), Disabled: off && s.openErr == nil, Size: Tiny},

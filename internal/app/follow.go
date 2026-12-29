@@ -4,6 +4,7 @@ import (
 	"context"
 	"net"
 	"path"
+	"slices"
 	"strings"
 	"time"
 
@@ -67,7 +68,7 @@ func (a *App) following(cn *conn) bool {
 	if !ok {
 		h = cn.host
 	}
-	return cn.kind == layout.Files && cn.dockerTarget == nil && h.CwdFollow && !cn.fs.noFollow
+	return cn.kind == layout.Files && cn.fs != nil && cn.dockerTarget == nil && h.CwdFollow && !cn.fs.noFollow
 }
 
 // followDir is the folder a shell reported, cleaned ("/a/b/../c/" is
@@ -81,7 +82,8 @@ func followDir(d string) string {
 
 // followCwd sends each following Files pane to the directory the
 // terminal of its tab, on the same host, last reported (OSC 7). With
-// several such terminals, the one that reported last leads. While the
+// several such terminals, the one that reported last leads unless the
+// pane is bound to one terminal for two-way following. While the
 // server is read for a shell that does not report (probeCwd), it asks
 // for a frame then, notice or none.
 func (a *App) followCwd() {
@@ -116,7 +118,15 @@ func (a *App) followCwd() {
 		}
 		for _, it := range items {
 			fc := a.conns[it.ID]
-			if fc == nil || !a.following(fc) {
+			if fc == nil || fc.kind != layout.Files || fc.fs == nil {
+				continue
+			}
+			on := a.following(fc)
+			if target := fc.fs.twoWay; target != nil && (!on || !slices.Contains(a.folderTerminals(fc), *target)) {
+				fc.fs.setFollow(false, nil)
+				continue
+			}
+			if !on {
 				continue
 			}
 			lead := a.leadTerminal(items, fc)
@@ -137,7 +147,7 @@ func (a *App) followCwd() {
 			}
 			if fc.fs.followed != lead.cwd {
 				fc.fs.followed = lead.cwd
-				if s.dir != lead.cwd {
+				if !fc.fs.folderEcho(lead) && s.dir != lead.cwd {
 					a.listRemote(s, lead.cwd)
 				}
 			}
@@ -221,6 +231,9 @@ func (a *App) probeCwd(tc *conn, now time.Time, follow bool) time.Duration {
 // leadTerminal is the terminal of items on fc's host that reported its
 // directory last, else any terminal on it, else nil.
 func (a *App) leadTerminal(items []layout.Item, fc *conn) *conn {
+	if target := fc.fs.twoWay; target != nil {
+		return target.term
+	}
 	var lead *conn
 	for _, it := range items {
 		tc := a.conns[it.ID]
@@ -241,14 +254,11 @@ func (a *App) followAction(t *layout.Tab, n *layout.Node, cn *conn, m locales.Me
 	if !ok {
 		h = cn.host
 	}
-	if !h.CwdFollow || cn.dockerTarget != nil {
+	if cn.fs == nil || !h.CwdFollow || cn.dockerTarget != nil {
 		return barAction{}, false
 	}
-	on := !cn.fs.noFollow
-	return barAction{Key: "follow", Button: IconButton{Icon: icons.Follow, On: icons.FollowOn, Label: m.FollowTerminal(), Active: on, Toggle: true, Size: Tiny}, Do: func() {
-		t.Focus = n.ID
-		cn.fs.noFollow = on
-		cn.fs.followed = ""
+	return barAction{Key: "follow", Show: func() ui.Element {
+		return a.followControls(cn, m, func() { t.Focus = n.ID })
 	}}, true
 }
 
