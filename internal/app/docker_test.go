@@ -264,13 +264,10 @@ func TestDockerNetVol(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitFor(t, tt, "pull", func() bool { return ex.did("pull", "nginx:1.27") })
-	waitFor(t, tt, "done", func() bool { return a.docker.busy == "" })
+	waitFor(t, tt, "done", func() bool { return a.docker.busy == "" && !a.docker.running })
 
 	mustClick(t, tt, "Prune images")
-	frame(tt)
-	if !tt.HasText("Remove all dangling images?") {
-		t.Fatalf("no prune confirmation: %q", tt.Texts())
-	}
+	waitFor(t, tt, "the prune confirmation", func() bool { return tt.HasText("Remove all dangling images?") })
 	mustClick(t, tt, "Prune")
 	waitFor(t, tt, "prune", func() bool { return ex.has("image prune -f") })
 }
