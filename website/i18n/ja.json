@@ -42,8 +42,6 @@
     "hint": "↑↓ 移動 · ↵ 選択 · esc 閉じる"
   },
   "hero": {
-    "release": "バージョン {version}",
-    "release_link": "新機能",
     "title": [
       "SSH、SFTP、そして AI。",
       "ひとつのネイティブアプリで。"
@@ -366,7 +364,7 @@
       ],
       [
         "対応プラットフォーム",
-        "macOS 12 以降（Apple シリコンと Intel）、Windows と Linux（x64 と Arm64）"
+        "macOS 13 以降（Apple シリコンと Intel）、Windows と Linux（x64 と Arm64）"
       ],
       [
         "インターフェース",
@@ -614,7 +612,6 @@
       "deny": "拒否",
       "reviewed": "レビューモデルが承認",
       "ran": "確認なしで実行",
-      "full_bar": "フルアクセス — すべての操作を確認なしで実行します",
       "denied": "拒否しました。何も実行されていません",
       "reviewing": "レビューモデルが確認中…",
       "replay": "もう一度再生"
@@ -741,7 +738,7 @@
     "platforms": {
       "macos": {
         "name": "macOS",
-        "req": "macOS 12 以降 · 署名・公証済み",
+        "req": "macOS 13 以降 · 署名・公証済み",
         "description": "macOS 版 SSHYard {version} をダウンロード。Apple シリコンと Intel Mac に対応した署名・公証済みの DMG です。AI アシスタント内蔵の無料 SSH / SFTP クライアント。",
         "files": {
           "mac_arm64": "Apple シリコン",
@@ -771,7 +768,7 @@
       },
       "linux": {
         "name": "Linux",
-        "req": "x64（amd64）または Arm64（aarch64）· .deb パッケージまたは .tar.gz アーカイブ",
+        "req": "x64（amd64）または Arm64（aarch64）· .deb パッケージまたは .tar.gz アーカイブ · GTK 4.14 以降が必要",
         "description": "Linux x64 / Arm64 版 SSHYard {version} を .deb パッケージまたは .tar.gz アーカイブでダウンロード。AI アシスタント内蔵の無料 SSH / SFTP クライアント。",
         "files": {
           "linux_deb": "x64 .deb パッケージ",
@@ -800,7 +797,7 @@
       },
       {
         "q": "対応している OS は？",
-        "a": "macOS 12 以降（Apple シリコンと Intel Mac）、Windows x64 / Arm64、Linux x64 / Arm64（.deb パッケージと .tar.gz アーカイブ）に対応しています。"
+        "a": "macOS 13 以降（Apple シリコンと Intel Mac）、Windows x64 / Arm64、Linux x64 / Arm64（.deb パッケージと .tar.gz アーカイブ）に対応しています。"
       },
       {
         "q": "SSHYard は Electron や WebView で作られていますか？",

@@ -66,8 +66,12 @@ func (s *Session) connectLocal() error {
 	if sh.Path == "" {
 		sh = Shells()[0]
 	}
+	dir := s.opts.Dir
+	if s.opts.LocalDirOnce && s.Status().Connects > 0 {
+		dir = ""
+	}
 	return s.connectStream(func(cols, rows int) (Stream, error) {
-		return startPTY(sh, s.opts.Dir, cols, rows, s.opts.Term)
+		return startPTY(sh, dir, cols, rows, s.opts.Term)
 	}, nil)
 }
 

@@ -124,6 +124,22 @@ func TestGBKProtocolsPreserved(t *testing.T) {
 	}
 }
 
+func TestResetOutputStreamCwd(t *testing.T) {
+	term := New(40, 1)
+	term.WriteString("\x1b]1337;RemoteHost=user@old\x07\x1b]1337;CurrentDir=/work\x07")
+	if dir, host := term.CwdReport(); dir != "/work" || host != "old" {
+		t.Fatalf("first report %q on %q", dir, host)
+	}
+	term.ResetOutputStream()
+	if dir, host := term.CwdReport(); dir != "" || host != "" || term.CwdReports() != 1 {
+		t.Fatalf("after reset %q on %q, reports %d", dir, host, term.CwdReports())
+	}
+	term.WriteString("\x1b]1337;CurrentDir=/work\x07")
+	if dir, host := term.CwdReport(); dir != "/work" || host != "" || term.CwdReports() != 2 {
+		t.Fatalf("new report %q on %q, reports %d", dir, host, term.CwdReports())
+	}
+}
+
 func TestResetOutputStream(t *testing.T) {
 	for _, encoding := range []OutputEncoding{EncodingUTF8, EncodingGBK} {
 		term := New(40, 1)

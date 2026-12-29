@@ -62,6 +62,20 @@ func waitAttachmentTurn(t *testing.T, a *App, c *conn) {
 	}
 }
 
+// waitAttachmentTurns waits until the pane's turn wantTurn has finished,
+// including turns started from the queue by onAIDone.
+func waitAttachmentTurns(t *testing.T, a *App, c *conn, wantTurn int) {
+	t.Helper()
+	deadline := time.Now().Add(8 * time.Second)
+	for c.ai.turn < wantTurn || c.ai.running {
+		if time.Now().After(deadline) {
+			t.Fatalf("ACP turn %d didn't finish (at %d, running %v)", wantTurn, c.ai.turn, c.ai.running)
+		}
+		a.drain()
+		time.Sleep(time.Millisecond)
+	}
+}
+
 func TestACPAttachmentDrafts(t *testing.T) {
 	bin := attachmentAgent(filepath.Join(t.TempDir(), "fakeagent"))
 	cmd := exec.Command("go", "build", "-o", string(bin), "github.com/Licoy/sshyard/internal/ai/acp/internal/fakeagent")
@@ -73,6 +87,8 @@ func TestACPAttachmentDrafts(t *testing.T) {
 	t.Run("rejected", bin.rejected)
 	t.Run("missing-model", bin.missingModel)
 	t.Run("interrupt", bin.interrupt)
+	t.Run("queue", bin.queue)
+	t.Run("recover-rejected-queue", bin.recoverQueue)
 	t.Run("cancel-handshake", bin.cancelHandshake)
 	t.Run("cancel", bin.cancel)
 }
@@ -157,13 +173,14 @@ func (bin attachmentAgent) imageOnly(t *testing.T) {
 	a.sendAI(c)
 	a.addAttach(c, &aiAttach{name: "doc.pdf", mime: "application/pdf", data: []byte("%PDF-")})
 	c.ai.input = "read this"
+	a.steerAI(c)
 	a.sendAI(c)
-	if !c.ai.running || c.ai.interrupting || c.ai.steer != nil {
+	if !c.ai.running || c.ai.interrupting || c.ai.steer != nil || len(c.ai.queue) != 0 {
 		t.Fatal("an unsupported attachment interrupted the running question")
 	}
 	waitAttachmentTurn(t, a, c)
 	if c.ai.acp != r || len(c.ai.items) != 4 || c.ai.items[2].text != "second question" || c.ai.items[3].text != "accepted" {
-		t.Fatal("blocking an unsupported immediate send changed the active turn")
+		t.Fatalf("blocking an unsupported queued send changed the active turn: %+v", c.ai.items)
 	}
 	a.sendAI(c)
 	if c.ai.running || c.ai.acp != r || c.ai.input != "read this" || len(c.ai.attach) != 1 || c.ai.items[len(c.ai.items)-1].text != "acp-pdf" {
@@ -213,11 +230,38 @@ func (bin attachmentAgent) interrupt(t *testing.T) {
 	old := c.ai.acp
 	c.ai.input = "replacement"
 	a.addAttach(c, &aiAttach{name: "shot.png", mime: "image/png", data: pngBytes(t)})
-	a.sendAI(c)
+	a.steerAI(c)
 	waitAttachmentTurn(t, a, c)
 	if c.ai.acp == nil || old == c.ai.acp || c.ai.interrupting || c.ai.steer != nil || len(c.ai.items) != 2 ||
 		c.ai.items[0].text != "replacement" || len(c.ai.items[0].files) != 1 || c.ai.items[1].text != "answered" {
 		t.Fatalf("replacement not handed off once: %v", c.ai.items)
+	}
+}
+
+func (bin attachmentAgent) queue(t *testing.T) {
+	a, c := bin.pane(t, "image\n---\nmessage answered\n")
+	a.setAIAgent(c, "acp")
+	c.ai.input = "first question"
+	a.sendAI(c)
+	old := c.ai.acp
+	c.ai.input = "second question"
+	a.addAttach(c, &aiAttach{name: "shot.png", mime: "image/png", data: pngBytes(t)})
+	a.sendAI(c)
+	if len(c.ai.queue) != 1 || c.ai.input != "" || len(c.ai.attach) != 0 {
+		t.Fatalf("running send did not queue the draft: %q attach=%d queue=%d", c.ai.input, len(c.ai.attach), len(c.ai.queue))
+	}
+	c.ai.input = "following draft"
+	next := &aiAttach{name: "next.txt", data: []byte("next attachment")}
+	a.addAttach(c, next)
+	gen := c.ai.gen
+	waitAttachmentTurns(t, a, c, 2)
+	if c.ai.input != "following draft" || len(c.ai.attach) != 1 || c.ai.attach[0] != next || c.ai.gen != gen {
+		t.Fatal("sending a queued ACP question overwrote the new draft")
+	}
+	if c.ai.acp == nil || c.ai.acp != old || c.ai.interrupting || len(c.ai.items) != 4 ||
+		c.ai.items[0].text != "first question" || c.ai.items[1].text != "answered" ||
+		c.ai.items[2].text != "second question" || len(c.ai.items[2].files) != 1 || c.ai.items[3].text != "answered" {
+		t.Fatalf("queued message not sent after the running turn: %v", c.ai.items)
 	}
 }
 

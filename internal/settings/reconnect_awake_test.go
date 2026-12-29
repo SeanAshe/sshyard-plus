@@ -6,6 +6,24 @@ import (
 	"testing"
 )
 
+func TestSplitCurrentDir(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	if err := os.WriteFile(path, []byte(`{"returnToFolder":false}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s, err := Load(path)
+	if err != nil || s.SplitCurrentDir || Default().SplitCurrentDir {
+		t.Fatalf("splits should default to the host folder, got %v, error %v", s.SplitCurrentDir, err)
+	}
+	s.SplitCurrentDir = true
+	if err := Save(path, s); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := Load(path); err != nil || !got.SplitCurrentDir || got.ReturnToFolder {
+		t.Fatalf("split %v, reconnect %v, error %v", got.SplitCurrentDir, got.ReturnToFolder, err)
+	}
+}
+
 // TestReturnToFolderAndKeepAwake: both default on, also in a settings
 // file written before they existed, and keep what was chosen.
 func TestReturnToFolderAndKeepAwake(t *testing.T) {

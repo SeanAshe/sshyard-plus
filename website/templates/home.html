@@ -6,11 +6,6 @@
   <canvas class="hero-field" data-field aria-hidden="true"></canvas>
   <div class="hero-aura" aria-hidden="true"></div>
   <div class="wrap hero-in">
-    <a class="pill reveal" href="{{ release.url }}" rel="noopener">
-      <span class="pill-dot" aria-hidden="true"></span>
-      <span class="pill-tag">{{ t.hero.release | fill(**v) }}</span>
-      <span>{{ t.hero.release_link }}</span>{{ icon('arrow-right-s-line') }}
-    </a>
     <h1 class="hero-title reveal">{% for line in t.hero.title %}<span>{{ line }}</span>{{ ' ' if not loop.last }}{% endfor %}</h1>
     <p class="hero-lead reveal">{{ t.hero.lead }}</p>
     <div class="hero-cta reveal">
@@ -137,7 +132,6 @@
                     <button type="button" class="wbtn wbtn-xs" data-tool-close aria-label="{{ t.demo.tools.close }}" title="{{ t.demo.tools.close }}">{{ icon('close-line') }}</button>
                   </div>
                   <div class="tool-body ai-body" data-tool="ai">
-                    <div class="ai-full" data-ai-full hidden>{{ icon('error-warning-line') }}<span>{{ t.ai.card.full_bar }}</span></div>
                     <div class="ai-log" data-ai-log>
                       <div class="msg-user"><span>{{ t.demo.user_q }}</span></div>
                       <div class="tool open">
@@ -169,6 +163,7 @@
                     </div>
                     <form class="ai-input" data-ai-form>
                       <input type="text" data-ai-input placeholder="{{ t.demo.placeholder }}" aria-label="{{ t.demo.placeholder }}" autocomplete="off" spellcheck="false">
+                      <i class="full-edge" aria-hidden="true"></i>
                       <span class="ai-input-row">
                         <span class="ai-input-left">
                           <button type="button" class="chip chip-mode" data-ai-mode title="{{ t.ai.modes_label }}">{{ icon('eye-line') }}<span>{{ t.ai.modes[1].label }}</span>{{ icon('arrow-down-s-line') }}</button>
@@ -348,7 +343,7 @@
           </button>
           {% endfor %}
         </div>
-        <div class="full-bar">{{ icon('error-warning-line') }}<span>{{ t.ai.card.full_bar }}</span></div>
+        <i class="full-edge" aria-hidden="true"></i>
         <div class="approval-card">
           <div class="tool-head">{{ icon('terminal-box-line') }}<b>{{ t.demo.tool_run }}</b>
             <span class="risk-pill" data-risk-pill>{{ t.ai.risks.medium }}</span>

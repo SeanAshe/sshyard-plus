@@ -6,6 +6,7 @@ import (
 	"path"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/Licoy/sshyard/internal/session"
@@ -79,16 +80,18 @@ func startDirOf(termDir, home string) string {
 	return path.Join(home, termDir)
 }
 
+// validDirText excludes characters a terminal can interpret as input.
+func validDirText(dir string) bool {
+	return utf8.ValidString(dir) && !strings.ContainsFunc(dir, unicode.IsControl)
+}
+
 // returnDirCmd is the command taking a shell, at path shell, that starts
 // in start back to dir; "" when it is there already, or dir is not a
 // folder that can be typed safely for that shell: not absolute, with a
 // control character, not UTF-8, or a shell whose quoting is not known.
 func returnDirCmd(dir, start, shell string) string {
 	dir = followDir(dir)
-	if dir == "" || dir == start || !utf8.ValidString(dir) {
-		return ""
-	}
-	if strings.ContainsFunc(dir, func(r rune) bool { return r < 0x20 || r >= 0x7f && r < 0xa0 }) {
+	if dir == "" || dir == start || !validDirText(dir) {
 		return ""
 	}
 	switch familyOf(shell) {

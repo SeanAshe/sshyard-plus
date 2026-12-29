@@ -117,6 +117,9 @@ func (t *Terminal) ResetOutputStream() {
 	defer t.mu.Unlock()
 	t.flushOutputCharacter()
 	t.state = sGround
+	// A new shell has not reported a folder yet. Keep the report count
+	// monotonic, but discard the previous shell's OSC 7 and 1337 state.
+	t.cwd, t.cwdHost, t.remoteHost = "", "", ""
 	t.osc = t.osc[:0]
 	t.osc52, t.oscScan = false, osc52Scan{}
 	t.onlyOSC = false

@@ -42,8 +42,6 @@
     "hint": "↑↓ 이동 · ↵ 선택 · esc 닫기"
   },
   "hero": {
-    "release": "버전 {version}",
-    "release_link": "새로운 기능",
     "title": [
       "SSH, SFTP, AI를",
       "하나의 네이티브 앱에서"
@@ -366,7 +364,7 @@
       ],
       [
         "플랫폼",
-        "macOS 12 이상(Apple 실리콘·Intel), Windows·Linux(x64·Arm64)"
+        "macOS 13 이상(Apple 실리콘·Intel), Windows·Linux(x64·Arm64)"
       ],
       [
         "인터페이스",
@@ -614,7 +612,6 @@
       "deny": "거부",
       "reviewed": "검토 모델이 승인함",
       "ran": "확인 없이 실행됨",
-      "full_bar": "전체 접근 — 모든 작업을 확인 없이 실행합니다",
       "denied": "거부됨, 아무것도 실행되지 않았습니다",
       "reviewing": "검토 모델이 확인하는 중…",
       "replay": "다시 재생"
@@ -741,7 +738,7 @@
     "platforms": {
       "macos": {
         "name": "macOS",
-        "req": "macOS 12 이상 · 서명 및 공증 완료",
+        "req": "macOS 13 이상 · 서명 및 공증 완료",
         "description": "macOS용 SSHYard {version} 다운로드: Apple 실리콘과 Intel Mac용 서명·공증된 DMG. AI 도우미를 내장한 무료 SSH·SFTP 클라이언트.",
         "files": {
           "mac_arm64": "Apple 실리콘",
@@ -771,7 +768,7 @@
       },
       "linux": {
         "name": "Linux",
-        "req": "x64(amd64) 또는 Arm64(aarch64) · .deb 패키지 또는 .tar.gz 아카이브",
+        "req": "x64(amd64) 또는 Arm64(aarch64) · .deb 패키지 또는 .tar.gz 아카이브 · GTK 4.14 이상 필요",
         "description": "Linux x64·Arm64용 SSHYard {version}을 .deb 패키지나 .tar.gz 아카이브로 다운로드하세요. AI 도우미를 내장한 무료 SSH·SFTP 클라이언트.",
         "files": {
           "linux_deb": "x64 .deb 패키지",
@@ -800,7 +797,7 @@
       },
       {
         "q": "어떤 운영체제를 지원하나요?",
-        "a": "macOS 12 이상(Apple 실리콘과 Intel Mac), Windows x64·Arm64, Linux x64·Arm64(.deb 패키지와 .tar.gz 아카이브)를 지원합니다."
+        "a": "macOS 13 이상(Apple 실리콘과 Intel Mac), Windows x64·Arm64, Linux x64·Arm64(.deb 패키지와 .tar.gz 아카이브)를 지원합니다."
       },
       {
         "q": "SSHYard는 Electron이나 웹뷰로 만들었나요?",

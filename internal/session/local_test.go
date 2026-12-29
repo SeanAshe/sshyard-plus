@@ -70,6 +70,37 @@ func TestLocalShellStartsInDir(t *testing.T) {
 	}
 }
 
+func TestLocalDirOnce(t *testing.T) {
+	home, dir := t.TempDir(), t.TempDir()
+	t.Setenv("HOME", home)
+	out := filepath.Join(t.TempDir(), "cwd")
+	sh := Shell{Path: "/bin/sh", Args: []string{"-c", `pwd -P >> "$SSHYARD_TEST_CWD"`}, Env: []string{"SSHYARD_TEST_CWD=" + out}}
+	s := New(Config{}, Options{Local: true, Shell: sh, Dir: dir, LocalDirOnce: true}, 80, 24)
+	defer s.Close()
+	s.Start()
+	waitState(t, s, Exited)
+	s.Reconnect()
+	waitFor(t, "restarted shell", func() bool {
+		st := s.Status()
+		return st.Connects == 2 && st.State == Exited
+	})
+	data, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want string
+	for _, path := range []string{dir, home} {
+		real, err := filepath.EvalSymlinks(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want += real + "\n"
+	}
+	if string(data) != want {
+		t.Fatalf("shell directories %q, want %q", data, want)
+	}
+}
+
 // TestLocalShellExitCode: a local shell's exit code is reported, and a
 // shell a signal ended has 128 plus its number, as a shell reports it.
 func TestLocalShellExitCode(t *testing.T) {

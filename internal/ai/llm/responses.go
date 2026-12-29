@@ -112,6 +112,7 @@ type respItem struct {
 type respObject struct {
 	Status            string            `json:"status"`
 	Output            []json.RawMessage `json:"output"`
+	Usage             *wireUsage        `json:"usage"`
 	IncompleteDetails *struct {
 		Reason string `json:"reason"`
 	} `json:"incomplete_details"`
@@ -286,5 +287,6 @@ func (c *Client) respMessage(r *respObject, emit func(Event), streamed string, d
 	if len(reasoning) > 0 {
 		msg.Opaque, _ = json.Marshal(reasoning)
 	}
+	opts.usage.merge(r.Usage)
 	return msg, nil
 }

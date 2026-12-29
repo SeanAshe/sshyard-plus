@@ -1,237 +1,233 @@
 package session
 
 import (
+	"context"
 	"errors"
-	"os"
-	"os/exec"
-	"path/filepath"
-	"runtime"
+	"io"
 	"strings"
 	"testing"
+
+	"golang.org/x/crypto/ssh"
 )
 
-const serviceList = `@V
-systemd 249 (249.11-0ubuntu3.12)
-+PAM +AUDIT
-@S
+func TestServicesMergeScopes(t *testing.T) {
+	info, err := parseServices(`systemd 255 (Ubuntu)
 degraded
-@L
-Id=socialc.service
-Description=Social Callback Proxy Service
-ActiveState=active
-UnitFileState=enabled
-FragmentPath=/etc/systemd/system/socialc.service
-LoadState=loaded
-
-Id=ssh.service
-Description=OpenBSD Secure Shell server
-ActiveState=active
-UnitFileState=enabled
-FragmentPath=/lib/systemd/system/ssh.service
-LoadState=loaded
-
-Id=ssh.service
-Description=OpenBSD Secure Shell server
-ActiveState=active
-UnitFileState=enabled
-FragmentPath=/lib/systemd/system/ssh.service
-LoadState=loaded
-
-Id=getty@.service
-Description=Getty
-ActiveState=inactive
-UnitFileState=enabled
-FragmentPath=/lib/systemd/system/getty@.service
-LoadState=loaded
-
-Id=auditd.service
-Description=auditd.service
-ActiveState=inactive
-UnitFileState=
-FragmentPath=
-LoadState=not-found
-
-Id=certbot.service
-Description=Certbot
-ActiveState=failed
-UnitFileState=static
-FragmentPath=/lib/systemd/system/certbot.service
-LoadState=loaded
-
-Id=ModemManager.service
-Description=Modem Manager
-ActiveState=inactive
-UnitFileState=disabled
-FragmentPath=/lib/systemd/system/ModemManager.service
-LoadState=loaded
-`
-
-func TestParseServices(t *testing.T) {
-	info, err := ParseServices([]byte(serviceList))
-	if err != nil {
-		t.Fatal(err)
+@system
+@units
+api.service loaded active running My Web API
+● broken.service loaded failed failed Broken
+@files
+api.service enabled enabled
+offline.service disabled enabled
+alias.service alias -
+@custom
+api.service
+@user
+@units
+api.service loaded inactive dead Personal
+@files
+api.service static -
+`)
+	if err != nil || info.Version != "systemd 255" || info.State != "degraded" || len(info.Units) != 4 {
+		t.Fatalf("%+v %v", info, err)
 	}
-	if !info.Ready || info.Version != "systemd 249" || info.State != "degraded" || !info.Degraded() {
-		t.Fatalf("%+v", info)
+	a, b, c, d := info.Units[0], info.Units[1], info.Units[2], info.Units[3]
+	if !a.Custom || a.Description != "My Web API" || a.Boot != "enabled" || a.Sub != "running" || a.User || b.Active != "failed" || c.Active != "inactive" || !d.User || d.Boot != "static" {
+		t.Fatal(info)
 	}
-	var names []string
-	for _, u := range info.Units {
-		names = append(names, u.Name)
-	}
-	want := []string{"ModemManager.service", "certbot.service", "socialc.service", "ssh.service"}
-	if strings.Join(names, ",") != strings.Join(want, ",") {
-		t.Fatalf("units %v", names)
-	}
-	if !info.Units[2].Custom() || info.Units[3].Custom() {
-		t.Fatal("custom")
-	}
-	all, run, stop, failed := CountUnits(info.Units, "")
-	if all != 4 || run != 2 || stop != 1 || failed != 1 {
-		t.Fatalf("counts %d %d %d %d", all, run, stop, failed)
-	}
-	custom, system := FilterUnits(info.Units, SvcAll, "")
-	if len(custom) != 1 || custom[0].Name != "socialc.service" || len(system) != 3 {
-		t.Fatalf("groups %v %v", custom, system)
-	}
-	custom, system = FilterUnits(info.Units, SvcFailed, "cert")
-	if len(custom) != 0 || len(system) != 1 || system[0].Name != "certbot.service" {
-		t.Fatalf("search %+v %+v", custom, system)
-	}
-	if _, n, _, _ := CountUnits(info.Units, "secure"); n != 1 {
-		t.Fatal("search count")
-	}
-	got, err := ParseServices([]byte("@U\nLinux\n"))
-	if err != nil || got.Ready || got.System != "Linux" {
-		t.Fatalf("%+v %v", got, err)
-	}
-	if _, err := ParseServices([]byte("nope\n")); err == nil {
-		t.Fatal("unreadable output accepted")
+	info, err = parseServices("@system\n@units\nsshd.service loaded active running SSH\n@user\n@units\npartial.service loaded active running X\n@unavailable")
+	if err != nil || !info.UserUnavailable || len(info.Units) != 1 {
+		t.Fatal(info, err)
 	}
 }
 
-func TestServiceCommand(t *testing.T) {
-	got := ServiceCommand(ServiceRestart, "nginx.service")
-	if !strings.Contains(got, `systemctl restart -- "$1"`) || !strings.Contains(got, "sudo -n") || !strings.Contains(got, `echo "@R $?"`) {
-		t.Fatalf("%q", got)
-	}
-	for _, bad := range []string{"", "nginx", "a;reboot.service", "a b.service", "$(id).service", "getty@.service", `a\\b.service`} {
-		if ServiceCommand(ServiceStop, bad) != "" {
-			t.Errorf("%q let through", bad)
+func TestServiceCommandScope(t *testing.T) {
+	u := Service{Name: "demo@worker.service", User: true}
+	for _, action := range []string{"start", "stop", "restart", "reload", "enable", "disable", "show", "logs", "follow"} {
+		cmd, err := ServiceCommand(u, action)
+		if err != nil || !strings.Contains(cmd, "--user ") || !strings.Contains(cmd, u.Name) || strings.Contains(cmd, "sudo") {
+			t.Fatal(cmd, err)
 		}
 	}
-	if ServiceCommand("kill", "nginx.service") != "" {
-		t.Fatal("unknown action")
+	if !validService(`dev-disk\x2ddata.service`) {
+		t.Fatal("escaped instance rejected")
 	}
-	if !ServiceNameOK(`systemd-fsck@dev-disk-by\x2duuid.service`) {
-		t.Fatal("escaped name refused")
-	}
-	ssh := Unit{Active: "active", FileState: "enabled"}
-	if acts := ssh.Actions(); len(acts) != 2 || acts[0] != ServiceStop || acts[1] != ServiceRestart {
-		t.Fatalf("running %+v", acts)
-	}
-	if boot, ok := ssh.BootAction(); !ok || boot != ServiceDisable {
-		t.Fatal("disable")
-	}
-	modem := Unit{Active: "inactive", FileState: "disabled"}
-	if acts := modem.Actions(); len(acts) != 1 || acts[0] != ServiceStart {
-		t.Fatalf("stopped %+v", acts)
-	}
-	if boot, ok := modem.BootAction(); !ok || boot != ServiceEnable {
-		t.Fatal("enable")
-	}
-	if _, ok := (Unit{FileState: "static"}).BootAction(); ok {
-		t.Fatal("static can be enabled")
-	}
-}
-
-func TestParseServiceResult(t *testing.T) {
-	if err := ParseServiceResult([]byte("done\n@R 0\n")); err != nil {
-		t.Fatal(err)
-	}
-	if !errors.Is(ParseServiceResult([]byte("sudo: a password is required\n@R 1\n")), ErrServiceRoot) {
-		t.Fatal("root")
-	}
-	if !errors.Is(ParseServiceResult([]byte("sudo: command not found\n@R 127\n")), ErrServiceNoSudo) {
-		t.Fatal("no sudo")
-	}
-	err := ParseServiceResult([]byte("Job for nginx.service failed because the control process exited with error code.\nSee systemctl status.\n@R 1\n"))
-	if err == nil || !strings.Contains(err.Error(), "Job for nginx.service failed") {
-		t.Fatal(err)
-	}
-	if ParseServiceResult([]byte("")) == nil {
-		t.Fatal("empty accepted")
-	}
-}
-
-// TestServiceListScript runs the list script against a stand-in systemctl
-// and checks that templates are left out while instances stay.
-func TestServiceListScript(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("no sh")
-	}
-	dir := t.TempDir()
-	script := `#!/bin/sh
-case "$1" in
---version) echo 'systemd 249 (249.11)';;
-is-system-running) echo degraded; exit 1;;
-list-unit-files) printf '%s\n' 'ssh.service enabled enabled' 'getty@.service enabled enabled';;
-list-units) printf '%s\n' 'getty@tty1.service loaded active running Getty' 'nginx.service loaded active running Nginx';;
-show)
-  shift
-  while test "$1" = -p; do shift 2; done
-  shift
-  for unit in "$@"; do
-    printf 'Id=%s\nDescription=%s\nActiveState=active\nUnitFileState=enabled\nFragmentPath=/etc/systemd/system/%s\nLoadState=loaded\n\n' "$unit" "$unit" "$unit"
-  done
-  ;;
-esac
-`
-	if err := os.WriteFile(filepath.Join(dir, "systemctl"), []byte(script), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	booted := t.TempDir()
-	body := strings.Replace(serviceListScript, "/run/systemd/system", booted, 1)
-	cmd := exec.Command("sh", "-c", body)
-	cmd.Env = []string{"PATH=" + dir, "LC_ALL=C"}
-	out, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("%v: %s", err, out)
-	}
-	info, err := ParseServices(out)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if info.Version != "systemd 249" || !info.Degraded() {
-		t.Fatalf("%+v", info)
-	}
-	var names []string
-	for _, u := range info.Units {
-		names = append(names, u.Name)
-		if !u.Custom() {
-			t.Errorf("%s not custom", u.Name)
+	for _, name := range []string{"", ".service", "api.socket", "*.service", "/etc/s.service", "foo\nbar.service", "a';reboot.service", "$(id).service", "x y.service", "foo@.service"} {
+		if _, err := ServiceCommand(Service{Name: name}, "restart"); !errors.Is(err, ErrServiceUnit) {
+			t.Fatalf("accepted %q", name)
 		}
 	}
-	if strings.Join(names, ",") != "getty@tty1.service,nginx.service,ssh.service" {
-		t.Fatalf("units %v", names)
+	if _, err := ServiceCommand(u, "start; reboot"); !errors.Is(err, ErrServiceUnit) {
+		t.Fatal("unexpected action accepted")
 	}
 }
 
-func TestParseServiceStatus(t *testing.T) {
-	st, ok := ParseServiceStatus([]byte("Id=socialc.service\nDescription=Social Callback Proxy Service\nLoadState=loaded\nActiveState=active\nSubState=running\nUnitFileState=enabled\nFragmentPath=/etc/systemd/system/socialc.service\nMainPID=781\nMemoryCurrent=1990656\nTasksCurrent=5\nNRestarts=0\nExecMainStatus=0\nActiveEnterTimestamp=Tue 2026-09-15 17:49:07 CST\nInactiveEnterTimestamp=\n"))
-	if !ok || st.MainPID != 781 || st.Memory == nil || *st.Memory != 1990656 || st.Tasks == nil || *st.Tasks != 5 || st.Restarts == nil || *st.Restarts != 0 || st.ExitStatus == nil || *st.ExitStatus != 0 {
-		t.Fatalf("%+v", st)
+// shScript is the script the login shell is only asked to hand to sh.
+func shScript(t *testing.T, ch ssh.Channel, cmd string) string {
+	t.Helper()
+	if cmd != "sh -s" {
+		t.Errorf("the login shell runs %q", cmd)
 	}
-	if st.Started != "Tue 2026-09-15 17:49:07 CST" || st.Stopped != "" || st.Path == "" {
-		t.Fatalf("%+v", st)
+	b, err := io.ReadAll(ch)
+	if err != nil {
+		t.Error(err)
 	}
-	stopped, ok := ParseServiceStatus([]byte("Id=a.service\nMainPID=0\nMemoryCurrent=[not set]\nTasksCurrent=18446744073709551615\n"))
-	if !ok || stopped.MainPID != 0 || stopped.Memory != nil || stopped.Tasks != nil {
-		t.Fatalf("%+v", stopped)
+	return string(b)
+}
+
+func TestServiceExec(t *testing.T) {
+	srv := server(t)
+	srv.Exec = func(ch ssh.Channel, cmd string) int {
+		cmd = shScript(t, ch, cmd)
+		switch {
+		case strings.Contains(cmd, "list-unit-files"):
+			ch.Write([]byte("@system\n@units\napi.service loaded active running API\n"))
+		case strings.Contains(cmd, "--user --no-pager -n 50 --user-unit="):
+			ch.Write([]byte("journal"))
+		case strings.Contains(cmd, "sudo -n systemctl --no-ask-password restart --"):
+			return 0
+		case strings.Contains(cmd, "systemctl --no-ask-password ") && strings.Contains(cmd, "restart --"):
+			ch.Stderr().Write([]byte("Interactive authentication required."))
+			return 1
+		default:
+			return 1
+		}
+		return 0
 	}
-	if !strings.Contains(ServiceStatusCommand("nginx.service"), "MainPID") || ServiceStatusCommand("nginx") != "" {
-		t.Fatal("status command")
+	client := dialClient(t, srv)
+	ctx := t.Context()
+	info, err := ListServices(ctx, client)
+	if err != nil || len(info.Units) != 1 {
+		t.Fatal(info, err)
 	}
-	if !strings.Contains(ServiceLogCommand("nginx.service"), `journalctl -u "$1" -n 200`) || ServiceLogCommand("a b.service") != "" {
-		t.Fatal("log command")
+	u := info.Units[0]
+	if _, err := RunService(ctx, client, u, "restart"); err != nil {
+		t.Fatal(err)
+	}
+	u.User = true
+	if _, err := RunService(ctx, client, u, "restart"); !errors.Is(err, ErrServicePermission) {
+		t.Fatal(err)
+	}
+	if log, err := ReadServiceLog(ctx, client, u, 50, true); err != nil || log != (ServiceLog{Text: "journal"}) {
+		t.Fatal(log, err)
+	}
+	cancelCtx, cancel := context.WithCancel(ctx)
+	cancel()
+	if _, err := RunService(cancelCtx, client, u, "stop"); !errors.Is(err, context.Canceled) {
+		t.Fatal(err)
+	}
+}
+
+func TestServiceOutputLimit(t *testing.T) {
+	var o = serviceOutput{limit: 5}
+	for _, part := range []string{"ab", "cdef", "ghi"} {
+		if n, err := o.Write([]byte(part)); n != len(part) || err != nil {
+			t.Fatal(n, err)
+		}
+	}
+	if !o.truncated || o.data.String() != "abcde" {
+		t.Fatal(o.data.String())
+	}
+}
+
+func TestServicePermissionFallback(t *testing.T) {
+	srv := server(t)
+	srv.Exec = func(ch ssh.Channel, cmd string) int {
+		cmd = shScript(t, ch, cmd)
+		switch {
+		case strings.Contains(cmd, "sudo -n"):
+			ch.Stderr().Write([]byte("sudo: a password is required"))
+		case strings.Contains(cmd, "--user"):
+			ch.Stderr().Write([]byte("Failed to connect to bus: No medium found"))
+		case strings.Contains(cmd, "systemctl "):
+			ch.Stderr().Write([]byte("Access denied"))
+		}
+		return 1
+	}
+	client := dialClient(t, srv)
+	u := Service{Name: "worker.service"}
+	if _, err := RunService(t.Context(), client, u, "stop"); !errors.Is(err, ErrServicePermission) {
+		t.Fatal(err)
+	}
+	u.User = true
+	if _, err := RunService(t.Context(), client, u, "show"); !errors.Is(err, ErrServiceBus) {
+		t.Fatal(err)
+	}
+}
+
+// TestReadServiceLog: a system journal the user may read only in part is
+// read through sudo where that asks nothing, else shown as partial.
+func TestReadServiceLog(t *testing.T) {
+	const hint = "Hint: You are currently not seeing messages from other users and the system.\n      Pass -q to turn off this notice."
+	var said, sudoSaid string
+	var plain, sudo, sudos int // the exit codes, and how often sudo ran
+	srv := server(t)
+	srv.Exec = func(ch ssh.Channel, cmd string) int {
+		cmd = shScript(t, ch, cmd)
+		if strings.Contains(cmd, "sudo -n journalctl") {
+			sudos++
+			ch.Stderr().Write([]byte(sudoSaid))
+			if sudo == 0 {
+				ch.Write([]byte("everything"))
+			}
+			return sudo
+		}
+		ch.Stderr().Write([]byte(said))
+		if plain == 0 {
+			ch.Write([]byte("-- No entries --\n"))
+		}
+		return plain
+	}
+	client := dialClient(t, srv)
+	const denied = "sudo: a password is required"
+	for _, tc := range []struct {
+		name                 string
+		user, try            bool
+		said, sudoSaid       string
+		plain, sudo, sudoRan int
+		want                 ServiceLog
+		err                  error
+	}{
+		{name: "all readable", try: true},
+		{name: "through sudo", try: true, said: hint, sudoRan: 1, want: ServiceLog{Text: "everything", Sudo: true}},
+		{name: "sudo refused", try: true, said: hint, sudoSaid: denied, sudo: 1, sudoRan: 1, want: ServiceLog{Sudo: true, Partial: true}},
+		{name: "sudo not tried", said: hint, want: ServiceLog{Sudo: true, Partial: true}},
+		{name: "no journal", try: true, said: "No journal files were opened due to insufficient permissions.", plain: 1, sudoSaid: denied, sudo: 1, sudoRan: 1,
+			want: ServiceLog{Sudo: true, Partial: true}, err: ErrServicePermission},
+		{name: "user unit", user: true, try: true, said: hint},
+	} {
+		said, sudoSaid, plain, sudo, sudos = tc.said, tc.sudoSaid, tc.plain, tc.sudo, 0
+		got, err := ReadServiceLog(t.Context(), client, Service{Name: "api.service", User: tc.user}, 50, tc.try)
+		if got != tc.want || !errors.Is(err, tc.err) || sudos != tc.sudoRan {
+			t.Errorf("%s: %+v, %v, sudo ran %d times", tc.name, got, err, sudos)
+		}
+	}
+}
+
+// TestServiceSudoRefused: sudo missing, or refusing in its own words, is a
+// missing right, not a host without systemd or a failed service.
+func TestServiceSudoRefused(t *testing.T) {
+	for _, tc := range []struct {
+		said string
+		code int
+	}{
+		{"sh: 2: sudo: not found", 127},
+		{"demo is not in the sudoers file.\nThis incident has been reported to the administrator.", 1},
+		{"Sorry, user demo is not allowed to execute '/usr/bin/systemctl' as root on web.", 1},
+	} {
+		srv := server(t)
+		srv.Exec = func(ch ssh.Channel, cmd string) int {
+			cmd = shScript(t, ch, cmd)
+			if strings.Contains(cmd, "sudo -n") {
+				ch.Stderr().Write([]byte(tc.said))
+				return tc.code
+			}
+			ch.Stderr().Write([]byte("Interactive authentication required."))
+			return 1
+		}
+		if _, err := RunService(t.Context(), dialClient(t, srv), Service{Name: "api.service"}, "restart"); !errors.Is(err, ErrServicePermission) {
+			t.Errorf("%q: %v", tc.said, err)
+		}
 	}
 }

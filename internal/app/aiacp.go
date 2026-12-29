@@ -46,8 +46,9 @@ type acpRuntime struct {
 	draft    *acpDraft // UI thread only, until the prompt is ready to submit
 
 	// UI thread only. Other panes can change the agent's defaults.
-	config   settings.ACPConfig
-	changing bool
+	config           settings.ACPConfig
+	changing         bool
+	ctxUsed, ctxSize int // valid together when the session reports a positive size
 }
 
 type acpFailure struct {
@@ -219,8 +220,9 @@ func locateACP(ctx context.Context, agent string, options *acp.Config) {
 	}
 }
 
-func (a *App) sendACP(c *conn, text string, files []*aiAttach) {
+func (a *App) sendACP(c *conn, d aiSubmission) {
 	state := c.ai
+	text, files := d.text, d.files
 	acpCfg, ok := a.settings.ACP(c.ai.agent)
 	if !ok || strings.TrimSpace(acpCfg.Command) == "" {
 		c.ai.items = append(c.ai.items, aiItem{kind: "err", text: "acp-start"})
@@ -294,7 +296,8 @@ func (a *App) sendACP(c *conn, text string, files []*aiAttach) {
 			resources = append(resources, acp.Resource{URI: uri, MIME: f.mime, Data: f.data})
 		}
 	}
-	r.takeDraft(state, text)
+	r.takeDraft(c, d)
+	r.ctxUsed, r.ctxSize = 0, 0
 	c.ai.running = true
 	c.ai.paused = false
 	c.ai.cancel = cancel
@@ -464,6 +467,10 @@ func (a *App) onACPUpdate(c *conn, u acp.Update) {
 		if !c.ai.acpChanging() {
 			a.setACPOptions(c, u.Options)
 		}
+	case "usage":
+		if r := c.ai.acp; r != nil && !r.changing && u.Size > 0 && u.Used >= 0 && u.Used <= u.Size {
+			r.ctxUsed, r.ctxSize = u.Used, u.Size
+		}
 	case "warning":
 		c.ai.items = append(c.ai.items, aiItem{kind: "err", text: "acp-warning"})
 	case "notice":
@@ -487,6 +494,7 @@ func (a *App) setAIAgent(c *conn, backend string) {
 	c.ai.turn++
 	c.ai.running = false
 	c.ai.cancel = nil
+	c.ai.queue = nil
 	c.ai.agent = backend
 	c.ai.sess = nil
 	c.ai.box = nil

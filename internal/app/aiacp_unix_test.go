@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Licoy/sshyard/internal/ai/policy"
 	"github.com/Licoy/sshyard/internal/session"
 	"github.com/Licoy/sshyard/internal/settings"
 	"github.com/Licoy/sshyard/locales"
@@ -47,7 +48,7 @@ func TestACPAppProtocolAndLifecycle(t *testing.T) {
 			t.Fatal(err)
 		}
 		id := openAIPane(t, a, h.ID)
-		tt.Frame()
+		frame(tt)
 		c := a.conns[id]
 		a.SendAI(id, "update AKIA0000000000000000")
 		waitFor(t, tt, "ACP write confirmation", func() bool { return c.ai.pending != nil })
@@ -239,7 +240,7 @@ func TestACPAppProtocolAndLifecycle(t *testing.T) {
 			t.Fatalf("told the question it is asked: %s", d)
 		}
 	})
-	t.Run("send-now-cancels-approval-and-resumes", func(t *testing.T) {
+	approval := func(t *testing.T, now bool) {
 		a, tt, _, h := bashHost(t)
 		root, err := filepath.EvalSymlinks(t.TempDir())
 		if err != nil {
@@ -271,45 +272,89 @@ func TestACPAppProtocolAndLifecycle(t *testing.T) {
 		})
 		old := c.ai.acp
 		sid := old.session.ID()
-		write("load\nreplay hidden replay\n---\ntool replacement tool\nmessage replacement answer\n")
-		c.ai.input = "replacement question"
-		a.sendAI(c)
-		waitFor(t, tt, "replacement turn completed", func() bool {
-			if c.ai.acp != nil && c.ai.acp != old {
-				select {
-				case <-old.gone:
-				default:
-					t.Fatal("replacement started before old ACP cleanup completed")
+		if now {
+			write("load\nreplay hidden replay\n---\ntool replacement tool\nmessage replacement answer\n")
+			c.ai.input = "stale question"
+			a.sendAI(c)
+			if len(c.ai.queue) != 1 || c.ai.pending == nil {
+				t.Fatal("ordinary send displaced the pending approval")
+			}
+			c.ai.input = "replacement question"
+			a.steerAI(c)
+			waitFor(t, tt, "replacement turn completed", func() bool {
+				if c.ai.acp != nil && c.ai.acp != old {
+					select {
+					case <-old.gone:
+					default:
+						t.Fatal("replacement started before old ACP cleanup completed")
+					}
+				}
+				return !c.ai.running && paneHas(a, id, "replacement answer")
+			})
+			next := c.ai.acp
+			if next == nil || next == old || !next.session.Resumed() || next.session.ID() != sid {
+				t.Fatalf("replacement did not resume the conversation in a new process: %+v", c.ai.items)
+			}
+			if data, err := os.ReadFile(target); err != nil || string(data) != "before" {
+				t.Fatalf("unapproved write changed file: %q, %v", data, err)
+			}
+			var interrupted, replacement int
+			var tools []string
+			for _, item := range c.ai.items {
+				switch item.kind {
+				case "interrupted":
+					interrupted++
+				case "user":
+					if item.text == "replacement question" {
+						replacement++
+					}
+				case "tool":
+					tools = append(tools, item.tool.Name)
 				}
 			}
-			return !c.ai.running && paneHas(a, id, "replacement answer")
+			if interrupted != 1 || replacement != 1 || strings.Join(tools, ",") != "original tool,replacement tool" ||
+				paneHas(a, id, "late answer") || paneHas(a, id, "hidden replay") || c.ai.pending != nil || len(c.ai.queue) != 0 || paneHas(a, id, "stale question") {
+				t.Fatalf("incorrect ACP handoff timeline: %+v", c.ai.items)
+			}
+			return
+		}
+		c.ai.input = "queued question"
+		a.sendAI(c)
+		waitFor(t, tt, "queued question", func() bool {
+			return len(c.ai.queue) == 1 && c.ai.input == ""
+		})
+		a.post(func() { a.answerAI(c, policy.Reject) })
+		waitFor(t, tt, "queued turn started", func() bool {
+			for _, item := range c.ai.items {
+				if item.kind == "user" && item.text == "queued question" {
+					return c.ai.turn == 2 && len(c.ai.queue) == 0
+				}
+			}
+			return false
 		})
 		next := c.ai.acp
-		if next == nil || next == old || !next.session.Resumed() || next.session.ID() != sid {
-			t.Fatalf("replacement did not resume the conversation in a new process: %+v", c.ai.items)
+		if next != old || next.session.ID() != sid {
+			t.Fatalf("queued send did not carry on the conversation: %+v", c.ai.items)
 		}
 		if data, err := os.ReadFile(target); err != nil || string(data) != "before" {
 			t.Fatalf("unapproved write changed file: %q, %v", data, err)
 		}
-		var interrupted, replacement int
-		var tools []string
+		var replacement, interrupted int
 		for _, item := range c.ai.items {
-			switch item.kind {
-			case "interrupted":
+			if item.kind == "user" && item.text == "queued question" {
+				replacement++
+			}
+			if item.kind == "interrupted" {
 				interrupted++
-			case "user":
-				if item.text == "replacement question" {
-					replacement++
-				}
-			case "tool":
-				tools = append(tools, item.tool.Name)
 			}
 		}
-		if interrupted != 1 || replacement != 1 || strings.Join(tools, ",") != "original tool,replacement tool" ||
-			paneHas(a, id, "late answer") || paneHas(a, id, "hidden replay") || c.ai.pending != nil {
-			t.Fatalf("incorrect ACP handoff timeline: %+v", c.ai.items)
+		if replacement != 1 || interrupted != 0 || paneHas(a, id, "hidden replay") {
+			t.Fatalf("incorrect ACP queued timeline: %+v", c.ai.items)
 		}
-	})
+		a.StopAI(id)
+	}
+	t.Run("send-now-cancels-approval-and-resumes", func(t *testing.T) { approval(t, true) })
+	t.Run("queued-send-waits-for-approval-and-resumes", func(t *testing.T) { approval(t, false) })
 	t.Run("scope-update-cancels-process", func(t *testing.T) {
 		a, tt, _, h := bashHost(t)
 		script := filepath.Join(t.TempDir(), "script")
@@ -331,7 +376,7 @@ func TestACPAppProtocolAndLifecycle(t *testing.T) {
 		if _, err := a.store.Update(h); err != nil {
 			t.Fatal(err)
 		}
-		tt.Frame()
+		frame(tt)
 		waitFor(t, tt, "scope change stops ACP", func() bool { return !c.ai.running && c.ai.acp == nil })
 		waitFor(t, tt, "scope change closes process", func() bool { _, err := os.Stat(r.session.Sandbox()); return os.IsNotExist(err) })
 	})
@@ -437,13 +482,13 @@ func stallProxy(t *testing.T, addr string) *stalling {
 func TestACPConfigurationUIAndUnknownBackend(t *testing.T) {
 	fakeACPScan(t)
 	a, tt := newTestApp(t)
-	tt.SetSize(900, 850)
+	tt.Resize(900, 850)
 	a.openSettings(prefAI)
-	tt.Frame()
+	frame(tt)
 	mustClick(t, tt, "Configure ACP Agents")
-	tt.Frame()
+	frame(tt)
 	mustClick(t, tt, "Add custom command")
-	tt.Frame()
+	frame(tt)
 	tt.Type("/custom-acp")
 	if a.acpForm.command != "/custom-acp" {
 		t.Fatal("ACP executable did not autofocus")
@@ -467,7 +512,7 @@ func TestACPConfigurationUIAndUnknownBackend(t *testing.T) {
 	a.page = pageWorkspace
 	id := openAIPane(t, a, h.ID)
 	a.SendAI(id, "hello")
-	tt.Frame()
+	frame(tt)
 	if !tt.HasText(locales.In("en").AiBackendUnavailable()) || a.conns[id].ai.sess != nil {
 		t.Fatal("unknown backend silently used built-in")
 	}
@@ -520,18 +565,18 @@ func TestACPBackendMenuIsScopedToOnePane(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
-	a.menu = dropMenu{key: "aiagent:" + strconv.Itoa(second), sub: -1}
-	tt.Frame()
+	frame(tt)
+	a.menu = dropMenu{key: "aiagent:" + strconv.Itoa(second)}
+	frame(tt)
 	mustClick(t, tt, "second-acp")
-	tt.Frame()
+	frame(tt)
 	if a.conns[first].ai.agent != "builtin" || a.conns[second].ai.agent != "acp:custom-2" {
 		t.Fatalf("backend menu changed a different pane: %q %q", a.conns[first].ai.agent, a.conns[second].ai.agent)
 	}
 	// Only the selected agent is probed. The missing command must not
 	// start again on each frame or when opening the model menu.
 	a.waitACP()
-	tt.Frame()
+	frame(tt)
 	c := a.conns[second]
 	cfg, _ := a.settings.ACP(c.ai.agent)
 	p := a.acpProbes[cfg.ID]

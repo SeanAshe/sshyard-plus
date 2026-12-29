@@ -75,6 +75,8 @@ type shellStart struct {
 	// dir is the folder the shell is taken to as it starts
 	// (Host.TerminalDir), "" for its home
 	dir string
+	// splitDir is inherited from another pane for the first shell only.
+	splitDir string
 	// startup is set when the host's startup commands are typed
 	// (Host.Startup); cleared for a terminal opened without them
 	startup bool
@@ -141,6 +143,8 @@ func (a *App) shellStartCmd(c *conn) func(context.Context, *ssh.Client) string {
 			st.ran = true
 		}
 		back, ran, dir := st.backDir(connects), st.ran, st.dir
+		split := st.splitDir
+		st.splitDir = ""
 		st.mu.Unlock()
 		if once != "" {
 			return once
@@ -149,7 +153,9 @@ func (a *App) shellStartCmd(c *conn) func(context.Context, *ssh.Client) string {
 		if mark != nil || host != "" {
 			tmux = a.tmuxStart(ctx, c, client, mark, host)
 		}
-		if returnDirWanted(a.returnDirOn.Load(), connects, back, tmux, ran) {
+		if connects == 1 && split != "" && mark == nil && host == "" && !ran {
+			cd = returnDirOn(ctx, client, split, dir)
+		} else if returnDirWanted(a.returnDirOn.Load(), connects, back, tmux, ran) {
 			cd = returnDirOn(ctx, client, back, dir)
 		}
 		var lines []string
@@ -279,7 +285,8 @@ func (a *App) tmuxSeen(c *conn, info session.TmuxInfo, now time.Time) {
 
 // watchTmux reads which session the terminals in a tmux session, or on a
 // host attaching one, are in, each every tmuxWatchEvery from its connect.
-func (a *App) watchTmux(c *ui.Context) {
+func (a *App) watchTmux() {
+	c := ui.Current()
 	now := c.Now()
 	for _, cn := range a.conns {
 		st := cn.start
@@ -298,7 +305,7 @@ func (a *App) watchTmux(c *ui.Context) {
 			continue
 		}
 		if wait := tmuxWatchEvery - now.Sub(cn.tmuxAt); wait > 0 {
-			c.After(wait)
+			a.wake(wait)
 			continue
 		}
 		cn.tmuxReading, cn.tmuxAt = true, now

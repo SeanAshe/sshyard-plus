@@ -59,9 +59,10 @@ SSHYard 是一款原生桌面 SSH / SFTP 客户端，支持 macOS、Windows 和 
   - 可选的防空闲断开：SSH 或 Telnet 终端在设定时间内没有输入时，在空闲提示符处自动发送回车（或自定义按键），避免 shell 的 `TMOUT` 或堡垒机空闲超时关闭会话；可全局设置，也可按主机设置
 
 - **工作区**
-  - 系统监控、进程占用、主机详情、Docker、tmux、快捷指令、历史指令、广播指令和会话日志都是可拖拽窗格，可停靠到任意窗格旁或其他标签页
+  - 系统监控、进程占用、主机详情、Docker、tmux、系统服务、快捷指令、历史指令、广播指令和会话日志都是可拖拽窗格，可停靠到任意窗格旁或其他标签页
   - tmux 会话管理，断线重连后回到原会话
   - 查看 Docker 容器与镜像的详情和资源占用，并直接启停容器
+  - 查看 systemd 服务的状态和日志，并启停、重启或设置开机自启
   - 广播指令与同步输入，会话日志可按文本或原始格式记录
   - 命令面板与可自定义的快捷键，可记忆窗口与分屏布局
 
@@ -98,6 +99,7 @@ SSHYard 是一款原生桌面 SSH / SFTP 客户端，支持 macOS、Windows 和 
 
 - **网络连接**
   - 多级跳板机与 HTTP / SOCKS5 代理，AI 服务商和更新检查也可使用代理
+  - 保存 OTP 密钥，SSH 登录时自动填写动态验证码，跳板机、自动转发和 MCP 连接同样适用
   - 本地、远程和动态端口转发
 
 - **日常体验**
@@ -110,9 +112,9 @@ SSHYard 是一款原生桌面 SSH / SFTP 客户端，支持 macOS、Windows 和 
 
 请以普通桌面用户运行 SSHYard，无需 root 或 `sudo`，保存和解锁凭据需要 libsecret 0.19 或更新版本（`libsecret-1.so.0`）、当前用户会话的 D-Bus，以及可用且已解锁的 [Secret Service](https://specifications.freedesktop.org/secret-service/latest/) 服务，例如桌面环境已配置的 GNOME Keyring 或其他兼容服务，仅安装 libsecret 不会提供运行中的 Secret Service；系统服务保存 SSHYard 的主密钥，凭据仍在本机 `secrets.enc` 中加密保存
 
-- **Debian / Ubuntu：** `.deb` 在 GTK 之外声明 `libsecret-1-0 (>= 0.19)`，请使用能够处理依赖的包管理器安装，例如 `sudo apt install ./sshyard_<version>_amd64.deb`，文件名以实际下载为准
-- **Arch Linux：** 生成的 `PKGBUILD` 声明 `libsecret` 和 `gtk3`，MyGo 的 Debian 到 Arch 映射会移除版本约束，请确保 libsecret 版本至少为 0.19
-- **压缩包 / `install.sh`：** 按用户安装到 `~/.local`，不会自动安装 libsecret、GTK 或 Secret Service 服务，请先备齐依赖，不要以 root 运行脚本
+- **Debian / Ubuntu：** `.deb` 声明 GTK 4.14 及以上（`libgtk-4-1 (>= 4.14)`，即 Ubuntu 24.04、Debian 13 及以上）和 `libsecret-1-0 (>= 0.19)`，请使用能够处理依赖的包管理器安装，例如 `sudo apt install ./sshyard_<version>_amd64.deb`，文件名以实际下载为准
+- **Arch Linux：** 生成的 `PKGBUILD` 声明 `libsecret` 和 `gtk4`，MyGo 的 Debian 到 Arch 映射会移除版本约束，请确保 libsecret 版本至少为 0.19、GTK 版本至少为 4.14
+- **压缩包 / `install.sh`：** 按用户安装到 `~/.local`，不会自动安装 libsecret、GTK 4.14 或 Secret Service 服务，请先备齐依赖，不要以 root 运行脚本
 
 系统缺少软件包，或租户策略禁用会话 D-Bus / Secret Service 时，可能需要管理员处理，需要解锁集合时请使用桌面环境现有的密钥环管理器；SSHYard 使用原生界面，无需 WebKitGTK
 

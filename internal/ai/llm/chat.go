@@ -25,6 +25,9 @@ func (c *Client) chatPayload(req Request) ([]byte, error) {
 		"messages": chatMessages(req.Messages),
 		"stream":   true,
 	}
+	if req.includeUsage {
+		body["stream_options"] = map[string]bool{"include_usage": true}
+	}
 	if c.Temperature != nil {
 		body["temperature"] = *c.Temperature
 	}
@@ -151,6 +154,7 @@ type chatChunk struct {
 		} `json:"delta"`
 		FinishReason string `json:"finish_reason"`
 	} `json:"choices"`
+	Usage *wireUsage `json:"usage"`
 	Error *struct {
 		Message string `json:"message"`
 	} `json:"error"`
@@ -189,6 +193,7 @@ func (c *Client) readChatWith(br *bufioReader, emit func(Event), opts streamOpts
 		if ch.Error != nil && ch.Error.Message != "" {
 			return c.streamError(ch.Error.Message)
 		}
+		opts.usage.merge(ch.Usage)
 		if len(ch.Choices) == 0 {
 			return nil
 		}
@@ -314,6 +319,7 @@ func (c *Client) decodeChatJSON(b []byte, emit func(Event), opts streamOpts) (Me
 			} `json:"message"`
 			FinishReason string `json:"finish_reason"`
 		} `json:"choices"`
+		Usage *wireUsage `json:"usage"`
 		Error *struct {
 			Message string `json:"message"`
 		} `json:"error"`
@@ -339,6 +345,7 @@ func (c *Client) decodeChatJSON(b []byte, emit func(Event), opts streamOpts) (Me
 	if err := validateMessage(c, &msg, ProtocolDiag{JSONBody: true}, opts); err != nil {
 		return Message{}, err
 	}
+	opts.usage.merge(parsed.Usage)
 	if emit != nil && msg.Content != "" {
 		emit(Event{Content: msg.Content})
 	}

@@ -286,6 +286,14 @@ func (t *Terminal) Cwd() string {
 	return t.cwd
 }
 
+// CwdReport reads the path and host from one report together, so a
+// subsequent OSC cannot give a path the wrong host.
+func (t *Terminal) CwdReport() (dir, host string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.cwd, t.cwdHost
+}
+
 // CwdReports counts the directory reports the shell made (OSC 7 or OSC
 // 1337 CurrentDir), each one, the same directory again too: a shell that
 // makes one at every prompt shows a new prompt as it grows.

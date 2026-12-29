@@ -3,727 +3,516 @@ package app
 import (
 	"context"
 	"errors"
-	"fmt"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/Licoy/sshyard/internal/icons"
+	"github.com/Licoy/sshyard/internal/layout"
 	"github.com/Licoy/sshyard/internal/session"
 	"github.com/Licoy/sshyard/internal/theme"
 	"github.com/Licoy/sshyard/locales"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
-// The services panel: the systemd services of the focused session's
-// server, the administrator's own first. It is read when the panel shows
-// and when the user asks, not on a timer: a reading starts several
-// systemctl commands, and services change seldom. A service can be
-// started, stopped, restarted, enabled at boot, and opened for its state
-// and journal.
+type servicesState struct {
+	conn, connects int
+	info           session.Services
+	read, running  bool
+	at             time.Time
+	err            error
+	query          string
+	filter         int
+	detail         *serviceDetail
+	busy, confirm  bool
+	target         session.Service
+	action         string
+	result         error
+	// sudoLogs is whether the user alone may not read the system's
+	// journal, noSudo whether sudo would not without a password.
+	sudoLogs, noSudo bool
+}
 
-const (
-	svcListTimeout = 45 * time.Second
-	svcDoTimeout   = time.Minute
-)
-
-// svcState is what the services panel read, of which session, and the
-// service whose details are open.
-type svcState struct {
-	conn, connects, gen int
-	running             bool
-	info                session.ServiceInfo
-	read                bool
+type serviceDetail struct {
+	unit                session.Service
+	open, running, auto bool
+	tab, lines, gen     int
+	text                string
+	partial             bool // text leaves out what the user may not read
 	err                 error
-	query               string
-	filter              int
-	list                ui.ListState
-	busy                string
-	detailOpen          bool
-	detailName          string
-	detailTab           int
-	detail              session.ServiceStatus
-	detailOK            bool
-	detailBusy          bool
-	detailErr           string
-	journal             string
-	journalBusy         bool
-	journalErr          string
-	detailGen           int
+	at                  time.Time
 }
 
-type svcLine struct {
-	group  bool
-	custom bool
-	count  int
-	unit   session.Unit
+func (s *servicesState) matches(tc *conn) bool {
+	if s == nil || tc == nil || tc.s == nil || tc.id != s.conn {
+		return false
+	}
+	status := tc.s.Status()
+	return status.Connects == s.connects && status.State == session.Connected
 }
 
-func svcErrText(m locales.Messages, err error) string {
+func serviceError(m locales.Messages, err error) string {
 	switch {
-	case errors.Is(err, session.ErrServiceRoot):
-		return m.SvcNeedsRoot()
-	case errors.Is(err, session.ErrServiceNoSudo):
-		return m.SvcNeedsRootNoSudo()
+	case errors.Is(err, session.ErrNoSystemd):
+		return m.ServiceMissing()
+	case errors.Is(err, session.ErrServiceBus):
+		return m.ServiceNoBus()
+	case errors.Is(err, session.ErrServicePermission):
+		return m.ServiceDenied()
+	case errors.Is(err, session.ErrServiceOutput):
+		return m.ServiceLimit()
+	case errors.Is(err, context.DeadlineExceeded):
+		return m.ServiceFailed(m.MetricsReasonTimeout())
 	}
-	return m.SvcError(err.Error())
+	return m.ServiceFailed(err.Error())
 }
 
-func (a *App) readServices(c *ui.Context, tc *conn, now bool) {
+// readServices runs only while the pane is visible. A new session or SSH
+// connection gets its own state, including confirmations and pending reads.
+func (a *App) readServices(tc *conn, force bool) {
+	c := ui.Current()
 	s := a.services
-	connects := tc.s.Status().Connects
-	if s.conn != tc.id || s.connects != connects {
-		s.gen++
-		s.conn, s.connects, s.running = tc.id, connects, false
-		s.info, s.read, s.err, s.busy = session.ServiceInfo{}, false, nil, ""
-		s.detailOpen = false
-	}
-	if s.running || (s.read && !now) {
+	if s.running || s.busy {
 		return
+	}
+	if !force && !s.at.IsZero() {
+		if errors.Is(s.err, session.ErrNoSystemd) {
+			return
+		}
+		if wait := 15*time.Second - c.Now().Sub(s.at); wait > 0 {
+			a.wake(wait)
+			return
+		}
 	}
 	client := tc.s.Client()
 	if client == nil {
 		return
 	}
-	s.running = true
-	gen := s.gen
+	s.running, s.at = true, c.Now()
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), svcListTimeout)
-		info, err := session.ServicesList(ctx, client)
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		info, err := session.ListServices(ctx, client)
 		cancel()
 		a.post(func() {
-			if s.gen != gen {
+			if a.services != s {
 				return
 			}
-			s.running = false
-			s.read, s.err = true, err
+			s.err, s.running = err, false
 			if err == nil {
-				s.info = info
+				s.info, s.read = info, true
 			}
 		})
 	}()
 }
 
-func (a *App) serviceDo(tc *conn, action session.ServiceAction, name string) {
-	s := a.services
-	client := tc.s.Client()
-	if client == nil || s.busy != "" || !session.ServiceNameOK(name) {
+// A menu can outlive the tab, the confirmation, or even the SSH connection
+// on which it was opened. Check the target both before and after the dialog.
+func (a *App) canManageService(s *servicesState, tc *conn) bool {
+	return s != nil && a.services == s && !s.busy && s.matches(tc) && a.sshConn(a.focused()) == tc && a.toolHere(layout.Services)
+}
+
+func (a *App) serviceAction(tc *conn, s *servicesState, u session.Service, action string) {
+	if !a.canManageService(s, tc) {
 		return
 	}
-	s.busy = name
-	gen := s.gen
+	client := tc.s.Client()
+	if client == nil || !s.matches(tc) {
+		return
+	}
+	s.busy, s.result = true, nil
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), svcDoTimeout)
-		err := session.ServiceDo(ctx, client, action, name)
+		ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+		_, err := session.RunService(ctx, client, u, action)
 		cancel()
 		a.post(func() {
-			if s.gen != gen {
+			if !s.matches(tc) {
 				return
 			}
-			s.busy = ""
-			s.read = false
-			if err != nil {
+			if a.services == s {
+				s.busy, s.result, s.at, s.target, s.action = false, err, time.Time{}, u, action
+			} else if err != nil {
+				// The pane shows another session now: say it here.
 				a.toasts = append(a.toasts, func(m locales.Messages) ui.Toast {
-					return ui.Toast{Title: svcErrText(m, err), Type: "error"}
+					return ui.Toast{Title: a.pv(u.Name + " · " + serviceError(m, err)), Type: "error"}
 				})
 			}
-			if s.detailOpen && s.detailName == name {
-				a.loadService(tc, name)
+			if err == nil {
+				a.toasts = append(a.toasts, func(m locales.Messages) ui.Toast {
+					return ui.Toast{Title: m.ServiceDone(a.pv(u.Name)), Type: "success"}
+				})
 			}
 		})
 	}()
 }
 
-func (a *App) openService(tc *conn, name string) {
-	s := a.services
-	s.detailOpen, s.detailName, s.detailTab = true, name, 0
-	a.loadService(tc, name)
-}
+var serviceLines = []int{50, 100, 200, 500}
 
-func (a *App) loadService(tc *conn, name string) {
-	s := a.services
+func (a *App) readServiceDetail(tc *conn, s *servicesState, d *serviceDetail) {
+	c := ui.Current()
+	if d.running {
+		return
+	}
+	if !d.at.IsZero() {
+		if !d.auto {
+			return
+		}
+		if wait := 5*time.Second - c.Now().Sub(d.at); wait > 0 {
+			a.wake(wait)
+			return
+		}
+	}
 	client := tc.s.Client()
-	if client == nil || !session.ServiceNameOK(name) {
+	if client == nil {
 		return
 	}
-	s.detailGen++
-	s.detail, s.detailOK, s.detailBusy, s.detailErr = session.ServiceStatus{}, false, true, ""
-	s.journal, s.journalBusy, s.journalErr = "", true, ""
-	gen, dgen := s.gen, s.detailGen
+	logs, lines, trySudo := d.tab == 1, serviceLines[d.lines], !s.noSudo
+	gen, unit := d.gen, d.unit
+	d.running, d.at = true, c.Now()
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), svcDoTimeout)
-		st, err := session.ServiceStatusOf(ctx, client, name)
+		ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
+		var log session.ServiceLog
+		var err error
+		if logs {
+			log, err = session.ReadServiceLog(ctx, client, unit, lines, trySudo)
+		} else {
+			log.Text, err = session.RunService(ctx, client, unit, "show")
+		}
 		cancel()
 		a.post(func() {
-			if s.gen != gen || s.detailGen != dgen || s.detailName != name {
-				return
+			if log.Sudo {
+				s.sudoLogs, s.noSudo = true, log.Partial
 			}
-			s.detailBusy = false
-			if err != nil {
-				s.detailErr = err.Error()
-				return
-			}
-			s.detail, s.detailOK = st, true
-		})
-	}()
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), svcDoTimeout)
-		out, err := session.ServiceLogs(ctx, client, name)
-		cancel()
-		a.post(func() {
-			if s.gen != gen || s.detailGen != dgen || s.detailName != name {
-				return
-			}
-			s.journalBusy, s.journal = false, out
-			if err != nil {
-				s.journalErr = err.Error()
+			if d.gen == gen {
+				d.running, d.text, d.partial, d.err = false, log.Text, log.Partial, err
 			}
 		})
 	}()
 }
 
-func (a *App) servicesPanel(c *ui.Context, m locales.Messages, tok theme.Tokens) {
-	if a.services == nil {
-		a.services = &svcState{list: ui.ListState{RoundRows: true}}
-	}
-	s := a.services
-	cn := a.focused()
-	tc := a.sshConn(cn)
-	if note := a.usageNote(m, cn, tc); note != "" {
-		panelNote(c, tok, note)
-		return
-	}
-	a.readServices(c, tc, false)
-	switch {
-	case s.err != nil && !s.read:
-		panelNote(c, tok, svcErrText(m, s.err))
-		return
-	case !s.read:
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Spinner(c)
-			panelNote(c, tok, m.MonitorWaiting())
-		})
-		return
-	case !s.info.Ready:
-		if s.info.System != "" && s.info.System != "Linux" {
-			panelNote(c, tok, m.SvcUnsupported(s.info.System))
-		} else {
-			panelNote(c, tok, m.SvcNoSystemd())
+func filterServices(units []session.Service, q string, filter int) []session.Service {
+	q = strings.ToLower(strings.TrimSpace(q))
+	visible := make([]session.Service, 0, len(units))
+	for _, u := range units {
+		if filter == 1 && u.Active != "active" || filter == 2 && u.Active != "inactive" || filter == 3 && u.Active != "failed" {
+			continue
 		}
-		return
+		if q != "" && !strings.Contains(strings.ToLower(u.Name), q) && !strings.Contains(strings.ToLower(u.Description), q) {
+			continue
+		}
+		visible = append(visible, u)
 	}
-	all, run, stop, failed := session.CountUnits(s.info.Units, s.query)
-	ui.Row(c).Gap(8).AlignItems(ui.Center).FillWidth().Children(func() {
-		summary := svcSummary(m, s.info)
-		col := tok.TextMuted
-		if s.info.Degraded() {
-			col = tok.Warning
-		}
-		ui.Text(c, summary).FontSize(theme.Caption).TextColor(col).SingleLine().Grow(1).Shrink(1)
-		if s.running {
-			ui.Spinner(c)
-		}
-		if (IconButton{Icon: icons.Refresh, Label: m.Refresh(), Disabled: s.running}).Clicked(c, "svcrefresh") {
-			s.err = nil
-			a.readServices(c, tc, true)
-		}
-	})
-	in := ui.TextInputBase(c.Key("q"), &s.query).Placeholder(m.SvcSearch()).Label(m.SvcSearch()).FillWidth().Radius(theme.Capsule)
-	if in.Changed() {
-		s.list.ScrollTo(0, ui.Start)
-	}
-	labels := []string{m.SvcAll(), m.SvcRunning(), m.SvcStopped(), m.SvcFailed()}
-	counts := []int{all, run, stop, failed}
-	seg := segmentedControl(c.Key("svcfilt"), &s.filter, false, labels, theme.Space(2), func(i int, col ui.Color) {
-		ui.Text(c, labels[i]).FontSize(theme.Caption).FontWeight(500).TextColor(col).SingleLine()
-		ui.Text(c, strconv.Itoa(counts[i])).FontSize(theme.Caption).TextColor(col).SingleLine()
-	}).FillWidth()
-	if seg.Changed() {
-		s.list.ScrollTo(0, ui.Start)
-	}
-	if s.err != nil {
-		ui.Text(c, svcErrText(m, s.err)).FontSize(theme.Caption).TextColor(tok.Danger)
-	}
-	lines := svcLines(s.info, session.SvcFilter(s.filter), s.query)
-	if len(lines) == 0 {
-		if strings.TrimSpace(s.query) == "" && s.filter == int(session.SvcAll) {
-			panelNote(c, tok, m.SvcEmpty())
-		} else {
-			panelNote(c, tok, m.SvcNoMatch())
-		}
-		a.serviceDetail(c, m, tok, tc)
-		return
-	}
-	s.list.Header = func(i int) bool { return i >= 0 && i < len(lines) && lines[i].group }
-	s.list.Key = func(i int) any {
-		if i < 0 || i >= len(lines) {
-			return i
-		}
-		if lines[i].group {
-			if lines[i].custom {
-				return "custom"
-			}
-			return "system"
-		}
-		return lines[i].unit.Name
-	}
-	bg := a.backgroundContentFill(tok.Canvas)
-	ui.List(c.Key("svcs"), &s.list, len(lines), func(i int) {
-		line := lines[i]
-		if line.group {
-			label := m.SvcSystem()
-			if line.custom {
-				label = m.SvcCustom()
-			}
-			ui.Row(c).FillWidth().Background(bg).Padding(8, 2, 2, 2).Gap(6).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, label).FontSize(theme.Footnote).FontWeight(600).SingleLine()
-				ui.Text(c, m.SvcGroupCount(strconv.Itoa(line.count))).FontSize(theme.Caption).TextColor(tok.TextMuted).SingleLine()
-			})
-			return
-		}
-		a.svcCard(c, m, tok, tc, line.unit)
-	}).Gap(8).Grow(1).Shrink(1).MinHeight(0).FillWidth()
-	a.serviceDetail(c, m, tok, tc)
+	return visible
 }
 
-func svcLines(info session.ServiceInfo, filter session.SvcFilter, query string) []svcLine {
-	custom, system := session.FilterUnits(info.Units, filter, query)
-	var lines []svcLine
-	add := func(own bool, units []session.Unit) {
-		if len(units) == 0 {
-			return
-		}
-		lines = append(lines, svcLine{group: true, custom: own, count: len(units)})
-		for _, u := range units {
-			lines = append(lines, svcLine{unit: u})
-		}
+func serviceKey(u session.Service) string {
+	if u.User {
+		return "user:" + u.Name
 	}
-	add(true, custom)
-	add(false, system)
-	return lines
+	return "system:" + u.Name
 }
 
-func svcSummary(m locales.Messages, info session.ServiceInfo) string {
-	var parts []string
-	if info.Version != "" {
-		parts = append(parts, info.Version)
+func serviceGroup(m locales.Messages, u session.Service) string {
+	if u.User {
+		return m.ServiceUser()
 	}
-	if info.State != "" {
-		parts = append(parts, svcSystemLabel(m, info.State))
+	if u.Custom {
+		return m.ServiceCustom()
 	}
-	return strings.Join(parts, " · ")
+	return m.ServiceSystem()
 }
 
-func (a *App) svcCard(c *ui.Context, m locales.Messages, tok theme.Tokens, tc *conn, u session.Unit) {
-	s := a.services
-	tint := svcTint(tok, u.Active)
-	ui.Column(c).FillWidth().Padding(8, 10).Gap(6).Radius(theme.RadiusControl).Background(tok.Inset).Border(1, tok.Line).Children(func() {
-		ui.Row(c).Gap(8).AlignItems(ui.Center).FillWidth().Children(func() {
-			info := ui.Column(c).Gap(2).Grow(1).Shrink(1).MinWidth(0).Cursor(ui.CursorPointer)
-			info.Children(func() {
-				ui.Row(c).Gap(6).AlignItems(ui.Center).FillWidth().Children(func() {
-					dot(c, tint)
-					ui.Text(c, u.Name).FontSize(theme.Footnote).FontWeight(600).SingleLine().Grow(1).Shrink(1)
-				})
-				desc := u.Description
-				if desc == "" {
-					desc = m.SvcNoDescription()
-				}
-				ui.Text(c, desc).FontSize(theme.Caption).TextColor(tok.TextMuted).SingleLine()
-				ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
-					svcTag(c, svcActiveLabel(m, u.Active), tint)
-					if label, ok := svcFileLabel(m, u.FileState); ok {
-						col := tok.TextMuted
-						if strings.HasPrefix(u.FileState, "enabled") {
-							col = tok.Success
-						}
-						svcTag(c, label, col)
-					}
-				})
-			})
-			b := info.Bounds()
-			info.HandleInput(func(ev ui.InputEvent) bool {
-				if ev.Kind != ui.InputPointerDown {
-					return false
-				}
-				if ev.Button == 1 {
-					unit := u
-					a.openContext(b.X+ev.X, b.Y+ev.Y, func() []menuEntry { return a.svcMenu(m, tc, unit) })
-					return true
-				}
-				if ev.Button == 0 {
-					a.openService(tc, u.Name)
-				}
-				return false
-			})
-			ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
-				for _, act := range u.Actions() {
-					act := act
-					if (IconButton{Icon: svcActionIcon(act), Label: svcActionLabel(m, act), Danger: act == session.ServiceStop, Disabled: s.busy != "", Size: Small}).Clicked(c, string(act)+":"+u.Name) {
-						a.serviceDo(tc, act, u.Name)
-					}
-				}
-				if (IconButton{Icon: icons.More, Label: m.SvcDetails(), Size: Small}).Clicked(c, "more:"+u.Name) {
-					a.openService(tc, u.Name)
-				}
-			})
-		})
-	})
-}
-
-func svcTag(c *ui.Context, label string, col ui.Color) {
-	ui.Box(c).Padding(1, 6).Radius(theme.Capsule).Background(col.Alpha(0.12)).Children(func() {
-		ui.Text(c, label).FontSize(theme.Caption).TextColor(col).SingleLine()
-	})
-}
-
-func (a *App) svcMenu(m locales.Messages, tc *conn, u session.Unit) []menuEntry {
-	s := a.services
-	off := s != nil && s.busy != ""
-	entries := []menuEntry{{Icon: icons.Info, Label: m.SvcDetails(), Do: func() { a.openService(tc, u.Name) }}, menuSep}
-	for _, act := range u.Actions() {
-		act := act
-		entries = append(entries, menuEntry{Icon: svcActionIcon(act), Label: svcActionLabel(m, act), Danger: act == session.ServiceStop, Disabled: off, Do: func() {
-			a.serviceDo(tc, act, u.Name)
-		}})
-	}
-	if boot, ok := u.BootAction(); ok {
-		boot := boot
-		entries = append(entries, menuSep, menuEntry{Icon: svcActionIcon(boot), Label: svcActionLabel(m, boot), Disabled: off, Do: func() {
-			a.serviceDo(tc, boot, u.Name)
-		}})
-	}
-	return entries
-}
-
-func svcActionIcon(act session.ServiceAction) *icons.Icon {
-	switch act {
-	case session.ServiceStop:
-		return icons.Halt
-	case session.ServiceRestart:
-		return icons.Reconnect
-	case session.ServiceEnable:
-		return icons.Check
-	case session.ServiceDisable:
-		return icons.Close
-	}
-	return icons.Resume
-}
-
-func svcActionLabel(m locales.Messages, act session.ServiceAction) string {
-	switch act {
-	case session.ServiceStop:
-		return m.SvcStop()
-	case session.ServiceRestart:
-		return m.SvcRestart()
-	case session.ServiceEnable:
-		return m.SvcEnable()
-	case session.ServiceDisable:
-		return m.SvcDisable()
-	}
-	return m.SvcStart()
-}
-
-func svcTint(tok theme.Tokens, active string) ui.Color {
-	switch active {
-	case "active", "reloading":
-		return tok.Success
-	case "failed":
-		return tok.Danger
-	case "activating", "deactivating":
-		return tok.Warning
-	}
-	return tok.TextMuted
-}
-
-func (a *App) serviceDetail(c *ui.Context, m locales.Messages, tok theme.Tokens, tc *conn) {
-	s := a.services
-	if s == nil || !s.detailOpen {
-		return
-	}
-	unit := session.Unit{Name: s.detailName}
-	for _, u := range s.info.Units {
-		if u.Name == s.detailName {
-			unit = u
-			break
-		}
-	}
-	if s.detailOK {
-		unit.Active, unit.FileState = s.detail.Active, s.detail.FileState
-		if unit.Description == "" {
-			unit.Description = s.detail.Description
-		}
-	}
-	sheet(ui.Modal(c, &s.detailOpen, func() {
-		ui.Column(c).Gap(12).Width(560).Children(func() {
-			ui.Row(c).Gap(12).AlignItems(ui.Center).FillWidth().Children(func() {
-				tile(c, icons.Services, theme.Brand, 36)
-				ui.Column(c).Gap(2).Grow(1).Shrink(1).MinWidth(0).Children(func() {
-					sheetTitle(c, s.detailName)
-					desc := unit.Description
-					if desc == "" {
-						desc = m.SvcNoDescription()
-					}
-					ui.Text(c, desc).FontSize(theme.Caption).TextColor(tok.TextMuted).SingleLine()
-				})
-				if s.detailBusy || s.journalBusy {
-					ui.Spinner(c)
-				}
-				if (IconButton{Icon: icons.Refresh, Label: m.Refresh(), Disabled: s.detailBusy && s.journalBusy}).Clicked(c, "svcdetailrefresh") {
-					a.loadService(tc, s.detailName)
-				}
-			})
-			formSegmented(c.Key("svctab"), &s.detailTab, false, m.SvcDetails(), m.SvcJournal()).Label(s.detailName)
-			if s.detailTab == 0 {
-				a.serviceStatus(c, m, tok, tc, unit)
-			} else {
-				a.serviceJournal(c, m, tok)
-			}
-			ui.Row(c).Gap(8).Children(func() {
-				ui.Spacer(c)
-				if pill(c, m.Close(), true, false, false) {
-					s.detailOpen = false
-				}
-			})
-		})
-	}), tok)
-}
-
-func (a *App) serviceStatus(c *ui.Context, m locales.Messages, tok theme.Tokens, tc *conn, unit session.Unit) {
-	s := a.services
-	if s.detailErr != "" {
-		panelNote(c, tok, m.SvcUnreadable())
-		ui.Text(c, s.detailErr).FontSize(theme.Caption).TextColor(tok.Danger)
-		return
-	}
-	if !s.detailOK {
-		return
-	}
-	st := s.detail
-	dash := m.MetricsDash()
-	active := svcActiveLabel(m, st.Active)
-	if sub := svcSubLabel(m, st.Sub); sub != "" && sub != active {
-		active += " · " + sub
-	}
-	boot := dash
-	if label, ok := svcFileLabel(m, st.FileState); ok {
-		boot = label
-	}
-	pid := dash
-	if st.MainPID != 0 {
-		pid = strconv.FormatUint(uint64(st.MainPID), 10)
-	}
-	mem, tasks, restarts, exit := dash, dash, dash, dash
-	if st.Memory != nil {
-		mem = fmtBytes(*st.Memory)
-	}
-	if st.Tasks != nil {
-		tasks = strconv.FormatUint(*st.Tasks, 10)
-	}
-	if st.Restarts != nil {
-		restarts = strconv.FormatUint(*st.Restarts, 10)
-	}
-	if st.ExitStatus != nil {
-		exit = strconv.Itoa(*st.ExitStatus)
-	}
-	started, stopped, path := st.Started, st.Stopped, st.Path
-	if started == "" {
-		started = dash
-	}
-	if stopped == "" {
-		stopped = dash
-	}
-	if path == "" {
-		path = dash
-	}
-	facts(c, tok, a.termFamily(),
-		m.SvcLoad(), orRaw(m, svcLoadLabel(m, st.Load), st.Load),
-		m.SvcActiveState(), active,
-		m.SvcBoot(), boot,
-		m.SvcMainPID(), pid,
-		m.SvcMemory(), mem,
-		m.SvcTasks(), tasks,
-		m.SvcRestarts(), restarts,
-		m.SvcExit(), exit,
-		m.SvcStarted(), started,
-		m.SvcStoppedAt(), stopped,
-		m.SvcUnitFile(), path,
-	)
-	ui.Row(c).Gap(2).AlignItems(ui.Center).Children(func() {
-		for _, act := range unit.Actions() {
-			act := act
-			if (IconButton{Icon: svcActionIcon(act), Label: svcActionLabel(m, act), Danger: act == session.ServiceStop, Disabled: s.busy != ""}).Clicked(c, "sheet:"+string(act)) {
-				a.serviceDo(tc, act, unit.Name)
-			}
-		}
-		if bootAct, ok := unit.BootAction(); ok {
-			if (IconButton{Icon: svcActionIcon(bootAct), Label: svcActionLabel(m, bootAct), Disabled: s.busy != ""}).Clicked(c, "sheet:"+string(bootAct)) {
-				a.serviceDo(tc, bootAct, unit.Name)
-			}
-		}
-	})
-}
-
-func orRaw(m locales.Messages, label, raw string) string {
-	if label != "" {
-		return label
-	}
-	if raw == "" {
-		return m.MetricsDash()
-	}
-	return raw
-}
-
-func (a *App) serviceJournal(c *ui.Context, m locales.Messages, tok theme.Tokens) {
-	s := a.services
-	ui.Scroll(c.Key("journal")).Height(320).FillWidth().Radius(theme.RadiusControl).Background(tok.Fill).Children(func() {
-		text := s.journal
-		switch {
-		case s.journalErr != "":
-			text = s.journalErr
-		case !s.journalBusy && strings.TrimSpace(text) == "":
-			text = m.SvcNoJournal()
-		}
-		t := ui.Text(c, text).FontSize(theme.Caption).Selectable().Padding(10, 12)
-		if a.fonts.term != "" {
-			t.Font(a.fonts.term)
-		}
-	})
-	ui.Row(c).Gap(8).Children(func() {
-		ui.Spacer(c)
-		if pill(c, m.Copy(), false, false, s.journalBusy || s.journal == "") {
-			c.WriteClipboard(s.journal)
-			c.AddToast(ui.Toast{Title: m.Copied(), Type: "success"})
-		}
-	})
-}
-
-func fmtBytes(n uint64) string {
-	const k = 1024.0
-	b := float64(n)
-	switch {
-	case b >= k*k*k:
-		return fmt.Sprintf("%.1f GB", b/(k*k*k))
-	case b >= k*k:
-		return fmt.Sprintf("%.1f MB", b/(k*k))
-	case b >= k:
-		return fmt.Sprintf("%.1f KB", b/k)
-	}
-	return fmt.Sprintf("%d B", n)
-}
-
-func svcActiveLabel(m locales.Messages, state string) string {
+func serviceStateName(m locales.Messages, state string) string {
 	switch state {
-	case "active":
-		return m.SvcActiveActive()
-	case "reloading":
-		return m.SvcActiveReloading()
-	case "inactive":
-		return m.SvcActiveInactive()
-	case "failed":
-		return m.SvcActiveFailed()
-	case "activating":
-		return m.SvcActiveActivating()
-	case "deactivating":
-		return m.SvcActiveDeactivating()
-	case "":
-		return ""
-	}
-	return state
-}
-
-func svcSubLabel(m locales.Messages, state string) string {
-	switch state {
-	case "running":
-		return m.SvcSubRunning()
+	case "active", "running":
+		return m.ServiceRunning()
+	case "inactive", "dead":
+		return m.ServiceStopped()
 	case "exited":
-		return m.SvcSubExited()
-	case "dead":
-		return m.SvcSubDead()
+		return m.ServiceExited()
 	case "failed":
-		return m.SvcSubFailed()
-	case "waiting":
-		return m.SvcSubWaiting()
-	case "listening":
-		return m.SvcSubListening()
-	case "reload":
-		return m.SvcSubReload()
-	case "auto-restart":
-		return m.SvcSubAutoRestart()
-	case "condition":
-		return m.SvcSubCondition()
-	case "":
-		return ""
-	}
-	if strings.HasPrefix(state, "start") {
-		return m.SvcSubStarting()
-	}
-	if strings.HasPrefix(state, "stop") || strings.HasPrefix(state, "final") {
-		return m.SvcSubStopping()
+		return m.ServiceFault()
+	case "enabled":
+		return m.ServiceEnabled()
+	case "disabled":
+		return m.ServiceDisabled()
+	case "static":
+		return m.ServiceStatic()
+	case "masked", "masked-runtime":
+		return m.ServiceMasked()
+	case "activating", "starting", "initializing", "auto-restart":
+		return m.ServiceStarting()
+	case "deactivating", "stopping":
+		return m.ServiceStopping()
+	case "reloading":
+		return m.ServiceReloading()
+	case "degraded":
+		return m.ServiceDegraded()
+	case "alias":
+		return m.ServiceAlias()
+	case "generated":
+		return m.ServiceGenerated()
+	case "linked":
+		return m.ServiceLinked()
+	case "indirect":
+		return m.ServiceIndirect()
+	case "enabled-runtime", "linked-runtime", "transient":
+		return m.ServiceRuntime()
 	}
 	return state
 }
 
-func svcFileLabel(m locales.Messages, state string) (string, bool) {
-	switch state {
-	case "enabled":
-		return m.SvcFileEnabled(), true
-	case "enabled-runtime":
-		return m.SvcFileEnabledRuntime(), true
-	case "disabled":
-		return m.SvcFileDisabled(), true
-	case "static":
-		return m.SvcFileStatic(), true
-	case "masked", "masked-runtime":
-		return m.SvcFileMasked(), true
-	case "generated":
-		return m.SvcFileGenerated(), true
-	case "indirect":
-		return m.SvcFileIndirect(), true
-	case "linked", "linked-runtime":
-		return m.SvcFileLinked(), true
-	case "transient":
-		return m.SvcFileTransient(), true
-	case "alias":
-		return m.SvcFileAlias(), true
-	case "bad":
-		return m.SvcFileBad(), true
-	}
-	return "", false
+func (a *App) servicesPanel(m locales.Messages, tok theme.Tokens) {
+	anew(func() *conn { return a.focused() }, func(cn *conn) {
+		anew(func() *conn { return a.sshConn(cn) }, func(tc *conn) {
+			show(func() bool {
+				note := a.usageNote(m, cn, tc)
+				return note != ""
+			}, func() {
+				note := func() string { return a.usageNote(m, cn, tc) }
+				a.services = nil
+				anew(note, func(v string) {
+					panelNote(tok, v)
+				})
+			}, func() {
+				when(func() bool { return !a.services.matches(tc) }, func() {
+					a.services = &servicesState{conn: tc.id, connects: tc.s.Status().Connects}
+				})
+				anew(func() *servicesState { return a.services }, func(s *servicesState) {
+					if s == nil {
+						return
+					}
+					always(func() { a.readServices(tc, false) })
+					ui.Row().Style(style.Align(style.Center), style.Gap(theme.Space(1)), style.Width(style.Fill)).Children(func() {
+						summary := func() string {
+							summary := s.info.Version
+							if s.info.State != "" {
+								summary += " · " + serviceStateName(m, s.info.State)
+							}
+							if s.read {
+								summary += " · " + m.ItemsCount(len(s.info.Units))
+							}
+							return summary
+						}
+						ui.Text(val(summary)).Tooltip(val(func() string { return m.ServiceHostState() + " · " + summary() })).Style(style.FontSize(theme.Caption), style.TextColor(tok.TextMuted), style.Grow(1), style.Shrink(1), style.SingleLine(true))
+						show(func() bool { return s.running || s.busy }, func() {
+							ui.Spinner()
+						})
+						liveIconButton(func() IconButton {
+							return IconButton{Icon: icons.Refresh, Label: m.Refresh(), Disabled: s.running || s.busy}
+						}, func() {
+							a.readServices(tc, true)
+						})
+					})
+					show(func() bool { return s.err != nil }, func() {
+						anew(func() string { return a.pv(serviceError(m, s.err)) }, func(v string) {
+							panelNote(tok, v)
+						})
+					})
+					show(func() bool { return !s.read }, func() {
+						show(func() bool { return s.err == nil }, func() {
+							panelNote(tok, m.MonitorWaiting())
+						})
+					}, func() {
+						show(func() bool { return s.result != nil }, func() {
+							show(func() bool { return errors.Is(s.result, session.ErrServicePermission) && a.snippetTarget() == tc }, func() {
+								ui.Row().Style(style.Align(style.Center), style.Gap(theme.Space(1)), style.Width(style.Fill)).Children(func() {
+									ui.Text(m.ServicePermission()).Style(style.FontSize(theme.Footnote), style.TextColor(tok.Warning), style.Grow(1), style.Shrink(1))
+									iconButton(icons.Terminal, m.ServiceInsert(), func() {
+										a.insertServiceCommand(s, tc, s.target, s.action)
+									})
+								})
+							}, func() {
+								anew(func() string { return a.pv(serviceError(m, s.result)) }, func(v string) {
+									panelNote(tok, v)
+								})
+							})
+						})
+						show(func() bool { return s.info.UserUnavailable }, func() {
+							panelNote(tok, m.ServiceUserMissing())
+						})
+						searchField(m, tok, &s.query, m.ServiceSearch())
+						formSegmented(&s.filter, false, m.ServiceAll(), m.ServiceRunning(), m.ServiceStopped(), m.ServiceFault()).Style(style.Width(style.Fill))
+						units := computed(func() []session.Service { return filterServices(s.info.Units, s.query, s.filter) })
+						show(func() bool { return len(units()) == 0 }, func() {
+							panelNote(tok, m.ServiceEmpty())
+						})
+						// first tells the row that heads its group.
+						first := func(i int) bool {
+							all := units()
+							return i >= 0 && i < len(all) && (i == 0 || all[i-1].Custom != all[i].Custom || all[i-1].User != all[i].User)
+						}
+						list := ui.List(val(units), serviceKey, func(u session.Service, r ui.ListRow) {
+							ui.Column().Style(style.Width(style.Fill)).Children(func() {
+								show(func() bool { return first(r.Index()) }, func() {
+									ui.Text(serviceGroup(m, u)).Style(style.FontSize(theme.Footnote), style.FontWeight(600), style.TextColor(tok.TextMuted), style.Padding(theme.Space(2), theme.Space(1)))
+								})
+								a.serviceRow(m, tok, s, tc, u)
+							})
+						}).Label(m.SystemServices()).Style(style.Grow(1), style.Shrink(1), style.MinHeight(0), style.Width(style.Fill))
+						type sought struct {
+							query  string
+							filter int
+						}
+						ui.Watch(val(func() sought { return sought{s.query, s.filter} }), func(_, was sought) {
+							if was != (sought{}) || s.query != "" || s.filter != 0 {
+								list.ScrollTo(0, style.Start)
+							}
+						})
+						show(func() bool { return s.confirm }, func() {
+							title := func() string { return serviceActionLabel(m, s.action) }
+							host := func() string { return a.pv(tc.host.Label()) }
+							unit := func() string { return serviceGroup(m, s.target) + " · " + a.pv(s.target.Name) }
+							confirm(&s.confirm, title, func() string { return m.ServiceConfirm(host(), unit()) }, m.Cancel(), title(), func() {
+								a.serviceAction(tc, s, s.target, s.action)
+							})
+						})
+						show(func() bool {
+							d := s.detail
+							return d != nil && d.open
+						}, func() {
+							anew(func() *serviceDetail { return s.detail }, func(d *serviceDetail) {
+								a.serviceSheet(m, tok, tc, s, d)
+							})
+						}, func() {
+							s.detail = nil
+						})
+					})
+				})
+			})
+		})
+	})
 }
 
-func svcLoadLabel(m locales.Messages, state string) string {
-	switch state {
-	case "loaded":
-		return m.SvcLoadLoaded()
-	case "not-found":
-		return m.SvcLoadNotFound()
-	case "masked":
-		return m.SvcLoadMasked()
-	case "error":
-		return m.SvcLoadError()
-	case "bad-setting":
-		return m.SvcLoadBadSetting()
+func (a *App) serviceRow(m locales.Messages, tok theme.Tokens, s *servicesState, tc *conn, u session.Service) {
+	name := func() string { return a.pv(u.Name) }
+	state, col := serviceStateName(m, u.Active), tok.TextMuted
+	switch u.Active {
+	case "failed":
+		col = tok.Danger
+	case "active":
+		col = tok.Success
+		if u.Sub == "exited" {
+			state = serviceStateName(m, u.Sub)
+		}
+	case "activating", "deactivating", "reloading":
+		col = tok.Warning
+	}
+	open := func(tab int) { s.detail = &serviceDetail{unit: u, open: true, tab: tab, lines: 1} }
+	entries := func() []menuEntry { return a.serviceEntries(m, s, tc, u, open) }
+	box := ui.Row().Style(style.Align(style.Center), style.Width(style.Fill), style.Gap(theme.Space(1)), style.Radius(theme.RadiusControl))
+	boxOver := hoverOf(box)
+	box.Style(style.Dynamic(val(func() style.Attr {
+		if boxOver() {
+			return style.Of(style.Background(tok.Hover))
+		}
+		return style.Of()
+	})))
+	box.Children(func() {
+		row := ui.ButtonBase().Key("unit").Label(val(name)).Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Padding(theme.Space(1.5), theme.Space(1)), style.Gap(theme.Space(2)), style.Align(style.Center), style.Justify(style.Start), style.Cursor(style.CursorPointer))
+		row.Style(style.Background(tok.Accent.Alpha(0))).Style(style.TextColor(tok.Text)).Children(func() {
+			dot(col)
+			ui.Column().Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Gap(theme.Space(.5))).Children(func() {
+				ui.Text(val(func() string { return strings.TrimSuffix(name(), ".service") })).Style(style.FontSize(theme.Body), style.FontWeight(600), style.SingleLine(true)).Tooltip(val(name))
+				if u.Description != "" {
+					ui.Text(val(func() string { return a.pv(u.Description) })).Style(style.FontSize(theme.Caption), style.TextColor(tok.TextMuted), style.SingleLine(true))
+				}
+			})
+			ui.Column().Style(style.Align(style.End), style.Gap(theme.Space(.5))).Children(func() {
+				ui.Text(state).Style(style.FontSize(theme.Footnote), style.TextColor(col), style.SingleLine(true))
+				ui.Text(serviceStateName(m, u.Boot)).Style(style.FontSize(theme.Caption), style.TextColor(tok.TextMuted), style.SingleLine(true))
+			})
+		})
+		row.OnClick(func() {
+			open(0)
+		})
+		a.menuButton("service:"+serviceKey(u), func() IconButton { return IconButton{Icon: icons.More, Label: m.ServiceDetails(), Size: Small} }, entries)
+	})
+	a.contextMenu(box, entries)
+}
+
+func serviceActionAvailable(u session.Service, action string) bool {
+	switch action {
+	case "start":
+		return u.Active != "active" && !strings.HasPrefix(u.Boot, "masked")
+	case "stop":
+		return u.Active != "inactive"
+	case "restart":
+		return !strings.HasPrefix(u.Boot, "masked")
+	case "reload":
+		return u.Active == "active"
+	case "enable", "disable":
+		// The rest (static, masked, generated, transient, …) have no
+		// links to make or remove.
+		switch u.Boot {
+		case "enabled":
+			return action == "disable"
+		case "disabled":
+			return action == "enable"
+		case "enabled-runtime", "linked", "linked-runtime", "indirect":
+			return true
+		}
+	}
+	return false
+}
+
+func serviceActionLabel(m locales.Messages, action string) string {
+	switch action {
+	case "start":
+		return m.ServiceStart()
+	case "stop":
+		return m.ServiceStop()
+	case "restart":
+		return m.ServiceRestart()
+	case "reload":
+		return m.ServiceReload()
+	case "enable":
+		return m.ServiceEnable()
+	case "disable":
+		return m.ServiceDisable()
+	case "follow":
+		return m.ServiceFollow()
 	}
 	return ""
 }
 
-func svcSystemLabel(m locales.Messages, state string) string {
-	switch state {
-	case "running":
-		return m.SvcSysRunning()
-	case "degraded":
-		return m.SvcSysDegraded()
-	case "starting":
-		return m.SvcSysStarting()
-	case "initializing":
-		return m.SvcSysInitializing()
-	case "maintenance":
-		return m.SvcSysMaintenance()
-	case "stopping":
-		return m.SvcSysStopping()
-	case "offline":
-		return m.SvcSysOffline()
+func (a *App) serviceEntries(m locales.Messages, s *servicesState, tc *conn, u session.Service, open func(int)) []menuEntry {
+	es := []menuEntry{
+		{Label: m.ServiceDetails(), Icon: icons.Info, Do: func() { open(0) }},
+		{Label: m.ServiceLogs(), Icon: icons.Logs, Do: func() { open(1) }}, menuSep,
 	}
-	return state
+	var terminal []menuEntry
+	for _, action := range []string{"start", "stop", "restart", "reload", "enable", "disable", "follow"} {
+		if _, err := session.ServiceCommand(u, action); err != nil {
+			continue
+		}
+		label := serviceActionLabel(m, action)
+		terminal = append(terminal, menuEntry{Label: label, Disabled: a.snippetTarget() != tc, Do: func() { a.insertServiceCommand(s, tc, u, action) }})
+		if action == "follow" {
+			continue
+		}
+		disabled := s.busy || !serviceActionAvailable(u, action)
+		es = append(es, menuEntry{Label: label, Disabled: disabled, Danger: action == "stop", Do: func() {
+			if !a.canManageService(s, tc) {
+				return
+			}
+			s.target, s.action, s.confirm = u, action, true
+		}})
+	}
+	return append(es, menuSep, menuEntry{Label: m.ServiceInsert(), Icon: icons.Terminal, Sub: terminal})
+}
+
+func (a *App) insertServiceCommand(s *servicesState, tc *conn, u session.Service, action string) {
+	if a.services != s || !s.matches(tc) || a.snippetTarget() != tc || !a.toolHere(layout.Services) {
+		return
+	}
+	cmd, err := session.ServiceCommand(u, action)
+	if err != nil {
+		return
+	}
+	if !u.User && (action != "follow" || s.sudoLogs) {
+		cmd = "sudo " + cmd
+	}
+	if err := a.sendInputTo(tc, func() (string, error) { return cmd, nil }, false); err != nil {
+		a.toasts = append(a.toasts, func(m locales.Messages) ui.Toast { return ui.Toast{Title: snippetErrorText(m, err), Type: "error"} })
+	}
 }

@@ -79,8 +79,11 @@ type Settings struct {
 	RDPClient string `json:"rdpClient,omitempty"`
 	// ReturnToFolder takes an SSH terminal whose connection came back
 	// to the folder its shell was in before, as the shell reported it.
-	ReturnToFolder bool    `json:"returnToFolder"`
-	SidebarWidth   float32 `json:"sidebarWidth"`
+	ReturnToFolder bool `json:"returnToFolder"`
+	// SplitCurrentDir starts a split terminal in the source shell's
+	// current folder when known. Reconnects still use ReturnToFolder.
+	SplitCurrentDir bool    `json:"splitCurrentDir,omitempty"`
+	SidebarWidth    float32 `json:"sidebarWidth"`
 	// RailWidth is the right rail's width, whose icons grow with it.
 	RailWidth float32 `json:"railWidth"`
 	// TerminalType is the TERM new terminals report, unless their host
