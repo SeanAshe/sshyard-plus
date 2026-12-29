@@ -218,6 +218,11 @@ func TestADBHostEditor(t *testing.T) {
 	// Saving with no device says the device is required.
 	a.openEditor(&h)
 	frame(tt)
+	// Reopening draws the ADB fields, which start a device list. Wait for
+	// that read to finish before swapping the stub, or a later refresh is
+	// dropped while the first list is still busy and the missing-adb
+	// check sees the previous success.
+	waitFor(t, tt, "the reopened devices", func() bool { return a.form.adb.read && !a.form.adb.busy })
 	a.form.address = ""
 	if a.SaveForm(m) || a.form.err != m.RequiredField(m.FieldAdbDevice()) {
 		t.Fatalf("no device: %q", a.form.err)
@@ -226,8 +231,10 @@ func TestADBHostEditor(t *testing.T) {
 	// The adb tool missing is said in the list's place.
 	adbDevices = func(context.Context) ([]adb.Device, error) { return nil, adb.ErrNoADB }
 	a.readADBDevices(a.form)
-	waitFor(t, tt, "the devices again", func() bool { return !a.form.adb.busy })
-	if !errors.Is(a.form.adb.err, adb.ErrNoADB) || adbListErrText(m, a.form.adb.err) != m.ErrAdbMissing() {
+	waitFor(t, tt, "the devices again", func() bool {
+		return !a.form.adb.busy && errors.Is(a.form.adb.err, adb.ErrNoADB)
+	})
+	if adbListErrText(m, a.form.adb.err) != m.ErrAdbMissing() {
 		t.Fatalf("list error %v", a.form.adb.err)
 	}
 }
