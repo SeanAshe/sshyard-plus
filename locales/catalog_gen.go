@@ -7045,6 +7045,54 @@ func (msgs Messages) TransferSummary(active string, done string, total string) s
 	return Catalog.Format(msgs.locale, "transferSummary", map[string]any{"active": active, "done": done, "total": total})
 }
 
+// TransferItems says "{name} and others ({n} items)"
+// in the language the app shows.
+func TransferItems(name string, n string) string {
+	return Catalog.Say("transferItems", map[string]any{"name": name, "n": n})
+}
+
+// TransferItems says "{name} and others ({n} items)"
+// in the language of msgs.
+func (msgs Messages) TransferItems(name string, n string) string {
+	return Catalog.Format(msgs.locale, "transferItems", map[string]any{"name": name, "n": n})
+}
+
+// TransferShowFiles says "Show the files of {name}"
+// in the language the app shows.
+func TransferShowFiles(name string) string {
+	return Catalog.Say("transferShowFiles", map[string]any{"name": name})
+}
+
+// TransferShowFiles says "Show the files of {name}"
+// in the language of msgs.
+func (msgs Messages) TransferShowFiles(name string) string {
+	return Catalog.Format(msgs.locale, "transferShowFiles", map[string]any{"name": name})
+}
+
+// TransferHideFiles says "Hide the files of {name}"
+// in the language the app shows.
+func TransferHideFiles(name string) string {
+	return Catalog.Say("transferHideFiles", map[string]any{"name": name})
+}
+
+// TransferHideFiles says "Hide the files of {name}"
+// in the language of msgs.
+func (msgs Messages) TransferHideFiles(name string) string {
+	return Catalog.Format(msgs.locale, "transferHideFiles", map[string]any{"name": name})
+}
+
+// TransferFailedCount says "{n} failed"
+// in the language the app shows.
+func TransferFailedCount(n string) string {
+	return Catalog.Say("transferFailedCount", map[string]any{"n": n})
+}
+
+// TransferFailedCount says "{n} failed"
+// in the language of msgs.
+func (msgs Messages) TransferFailedCount(n string) string {
+	return Catalog.Format(msgs.locale, "transferFailedCount", map[string]any{"n": n})
+}
+
 // DefaultDownloadFolder says "Default download folder"
 // in the language the app shows.
 func DefaultDownloadFolder() string {
@@ -18467,6 +18515,54 @@ func McpEnableNote() string {
 // in the language of msgs.
 func (msgs Messages) McpEnableNote() string {
 	return Catalog.Format(msgs.locale, "mcpEnableNote", nil)
+}
+
+// McpFileTransfer says "Allow file transfers"
+// in the language the app shows.
+func McpFileTransfer() string {
+	return Catalog.Say("mcpFileTransfer", nil)
+}
+
+// McpFileTransfer says "Allow file transfers"
+// in the language of msgs.
+func (msgs Messages) McpFileTransfer() string {
+	return Catalog.Format(msgs.locale, "mcpFileTransfer", nil)
+}
+
+// McpFileTransferNote says "Off by default. When on, agents can read and write files on this computer, not only on your hosts: they upload, downl…"
+// in the language the app shows.
+func McpFileTransferNote() string {
+	return Catalog.Say("mcpFileTransferNote", nil)
+}
+
+// McpFileTransferNote says "Off by default. When on, agents can read and write files on this computer, not only on your hosts: they upload, downl…"
+// in the language of msgs.
+func (msgs Messages) McpFileTransferNote() string {
+	return Catalog.Format(msgs.locale, "mcpFileTransferNote", nil)
+}
+
+// McpFileTransferBanner says "File transfers are on: agents with the token can also read and write files on this computer without asking."
+// in the language the app shows.
+func McpFileTransferBanner() string {
+	return Catalog.Say("mcpFileTransferBanner", nil)
+}
+
+// McpFileTransferBanner says "File transfers are on: agents with the token can also read and write files on this computer without asking."
+// in the language of msgs.
+func (msgs Messages) McpFileTransferBanner() string {
+	return Catalog.Format(msgs.locale, "mcpFileTransferBanner", nil)
+}
+
+// McpRiskFiles says "File transfers are on. Agents can also send files you can read on this computer to your hosts, and write files here, …"
+// in the language the app shows.
+func McpRiskFiles() string {
+	return Catalog.Say("mcpRiskFiles", nil)
+}
+
+// McpRiskFiles says "File transfers are on. Agents can also send files you can read on this computer to your hosts, and write files here, …"
+// in the language of msgs.
+func (msgs Messages) McpRiskFiles() string {
+	return Catalog.Format(msgs.locale, "mcpRiskFiles", nil)
 }
 
 // McpFailed says "Couldn’t start: {detail}"
