@@ -275,7 +275,10 @@ func main() {
 	var running *desktop
 	var reveal bool
 	setupStorage()
-	mygo.Use(updatePlugin())
+	deb := updater.InstalledDebCheck()
+	if deb == nil {
+		mygo.Use(updatePlugin())
+	}
 	if runtime.GOOS == "darwin" {
 		mygo.App.SetMenu(appMenu())
 	}
@@ -302,6 +305,7 @@ func main() {
 	mygo.App.WhenReady(func() {
 		// Startup failures are presented with safe, localized diagnostics in the UI.
 		p := platform()
+		p.DebUpdates = deb
 		p.SetTrayIcon = func(style string) error { return d.setTrayIcon(style) }
 		p.SetRememberLayout = changeRememberLayout
 		p.Notify = showNotification
@@ -362,7 +366,9 @@ func main() {
 			d.present()
 		}
 		a.Start()
-		go updater.CleanLeftovers()
+		if deb == nil {
+			go updater.CleanLeftovers()
+		}
 		mygo.App.OnDidResignActive(a.NotifyPendingApprovals)
 		w.OnBlur(a.NotifyPendingApprovals)
 		w.OnHide(a.NotifyPendingApprovals)

@@ -127,6 +127,9 @@ func (a *App) ToggleTool(k layout.Kind) {
 		a.saveLayout()
 		return
 	}
+	if k == layout.Broadcast {
+		a.bc.hidden = nil
+	}
 	if k == layout.Logs {
 		a.listLogs()
 	}
@@ -402,21 +405,38 @@ func (a *App) rowWidth(n *layout.Node, skip int) float32 {
 	return right - left + paneGap
 }
 
-// keepRailWidth remembers how wide pane c is, when the rail opens its
-// kind and it sits beside another pane: alone in its tab, or only above
-// or below others, its width is the tab's, not one the user chose.
+// keepRailColumn records a user's choice for the panes sharing a column.
+// A nested row has its own divider, so leave its choices alone.
+func (a *App) keepRailColumn(n *layout.Node, width float32) {
+	if !n.Leaf() {
+		if n.Axis == layout.Column {
+			a.keepRailColumn(n.A, width)
+			a.keepRailColumn(n.B, width)
+		}
+		return
+	}
+	if !railPane(n.Item.Kind) || !(width > 0 && width < 1e5) {
+		return
+	}
+	if a.railWidths == nil {
+		a.railWidths = map[layout.Kind]float32{}
+	}
+	a.railWidths[n.Item.Kind] = width
+}
+
+// Closing or moving a pane can seed a missing width, but an older tab
+// or a resized window must never overwrite the last user choice.
 func (a *App) keepRailWidth(c *conn) {
+	if !railPane(c.kind) || a.railWidths[c.kind] > 0 {
+		return
+	}
 	t, p := a.ws.Locate(c.id)
-	w := a.paneBounds[c.id].W
-	if !railPane(c.kind) || t == nil || w <= 0 {
+	if t == nil {
 		return
 	}
 	for n := t.Parent(p); n != nil; n = t.Parent(n) {
 		if n.Axis == layout.Row {
-			if a.railWidths == nil {
-				a.railWidths = map[layout.Kind]float32{}
-			}
-			a.railWidths[c.kind] = w
+			a.keepRailColumn(p, a.paneBounds[c.id].W)
 			return
 		}
 	}
@@ -489,6 +509,8 @@ func (a *App) toolPaneView(cn *conn, tok theme.Tokens, m locales.Messages) {
 	}
 	lead, acts := func() {}, func() (acts []barAction) { return nil }
 	switch cn.kind {
+	case layout.Broadcast:
+		acts = func() []barAction { return a.broadcastActions(cn, m) }
 	case layout.Snippets:
 		lead, _ = a.snippetsHead(m, tok)
 		acts = func() []barAction { _, acts := a.snippetsHead(m, tok); return acts }

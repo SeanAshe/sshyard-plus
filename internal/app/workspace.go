@@ -434,7 +434,18 @@ func (a *App) nodeView(t *layout.Tab, n *layout.Node, tok theme.Tokens, m locale
 		if v.axis == layout.Row {
 			split = ui.SplitPercent
 		}
-		split(p, first, second).Style(style.Width(style.Fill), style.Height(style.Fill))
+		divider := split(p, first, second)
+		divider.Style(style.Width(style.Fill), style.Height(style.Fill))
+		if v.axis == layout.Row {
+			// Only the user's edits fire OnChange. The panes still have
+			// their old bounds here, but the signal has the new percentage.
+			divider.OnChange(func() {
+				room := divider.LayoutBounds().W - 1
+				left := room * (p.Peek() / 100)
+				a.keepRailColumn(v.a, left-paneGap)
+				a.keepRailColumn(v.b, room-left-paneGap)
+			})
+		}
 	})
 }
 
@@ -876,8 +887,7 @@ func (a *App) termElement(t *layout.Tab, n *layout.Node, cn *conn, tok theme.Tok
 			return true
 		}
 		tv.shortcuts = a.settings.Shortcuts
-		tv.fanout = a.fanoutFrom(cn)
-		tv.holdPaste = func(text string) bool { return a.holdPaste(cn, text) }
+		defer a.syncInput(cn)()
 		tv.rightClick, tv.copyOnSelect = a.settings.TerminalRightClick, a.settings.CopyOnSelect
 		tv.openLink = win.OpenURL
 		tv.zoomFont = a.stepTermFont
@@ -937,6 +947,7 @@ func (a *App) termEntries(t *layout.Tab, n *layout.Node, cn *conn, tv *termView,
 	entries := []menuEntry{
 		a.bound(actTermCopy, menuEntry{Icon: icons.Copy, Label: m.Copy(), Disabled: sel == "", Do: func() { svc.WriteClipboard(sel) }}),
 		a.bound(actTermPaste, menuEntry{Icon: icons.Paste, Label: m.Paste(), Do: focus(func() {
+			defer a.syncInput(cn)()
 			tv.pasteClipboard(svc)
 			a.focusReq = cn.id
 		})}),
